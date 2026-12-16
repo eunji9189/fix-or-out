@@ -1,5 +1,5 @@
 import type { Rank } from '../config/balance';
-export type StationKind = 'PC' | 'BUILD' | 'VEHICLE';
+export type StationKind = 'PC' | 'BUILD' | 'VEHICLE' | 'DESK';
 export type StepKind = 'DOC' | 'CODE' | 'TRAIN' | 'VERIFY' | 'COMMIT' | 'EDU' | 'VIDEO_CALL' | 'FLASH' | 'VEHICLE_TEST' | 'LOGGING';
 export type TaskState = 'SPAWNED' | 'CARRIED' | 'AT_STATION' | 'IN_PROGRESS' | 'STEP_DONE' | 'COMPLETED' | 'ESCALATED' | 'TAKEN_OVER';
 
@@ -39,4 +39,11 @@ export interface Task {
   escalated: boolean;
 }
 
-export interface Station { id: string; kind: StationKind; x: number; y: number; taskId: number | null }
+/** 부하 책상(DESK)에 앉은 부하가 업무를 대신 처리하는 방식 (M6) */
+export interface SubInfo {
+  subId: number; name: string;
+  handles: (k: StepKind) => boolean;
+  speed: number; // 작업 속도 배율 (사기/숙련도 반영)
+  quality: number; // 처리한 단계의 품질 배율
+}
+export interface Station { id: string; kind: StationKind; x: number; y: number; taskId: number | null; sub?: SubInfo }

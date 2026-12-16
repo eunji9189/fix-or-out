@@ -2,6 +2,7 @@
 import type { Facing } from '../config/assets';
 import { EVENT_DEFS, type EventId, type Question } from '../config/events';
 import { MEETING_LATE_MIN } from '../config/growth';
+import { equipEffects } from './WardrobeSystem';
 import type { GameState } from '../core/GameState';
 import type { RNG } from '../core/RNG';
 import { clampRep } from './EvaluationSystem';
@@ -94,8 +95,9 @@ export interface EventOutcome { success: boolean; ratio: number; lines: string[]
 /** 팀 주간회의 결과 (PLAN 9장: 성공 평판 +2 / 실패 -1, 지각이면 상사 신뢰 -3, 보상 절반) */
 export function applyWeeklyResult(s: GameState, q: QuizState, clockMin: number): EventOutcome {
   const ratio = quizRatio(q);
-  const success = ratio >= 0.5;
-  const late = clockMin > MEETING_LATE_MIN;
+  const fx = equipEffects(s);
+  const success = ratio + fx.meetingPass >= 0.5; // 헤어 코스튬: 회의 성공률
+  const late = clockMin > lateMinute(s);
   const rep = success ? (late ? 1 : 2) : -1;
   s.reputation = clampRep(s.reputation + rep);
   s.today.eventRep += rep;
@@ -106,6 +108,8 @@ export function applyWeeklyResult(s: GameState, q: QuizState, clockMin: number):
 }
 
 export const REPORT_BONUS_SCORE = 15;
+/** 이 시각을 넘겨 회의실에 들어가면 지각 (슬랙스 효과로 늘어난다) */
+export const lateMinute = (s: GameState): number => MEETING_LATE_MIN + equipEffects(s).lateWindow;
 /** 상사 보고 결과 (PLAN 9장: 성공 신뢰 +5, 고과 +15 / 실패 신뢰 -5) */
 export function applyReportResult(s: GameState, q: QuizState): EventOutcome {
   const ratio = quizRatio(q);
@@ -114,9 +118,10 @@ export function applyReportResult(s: GameState, q: QuizState): EventOutcome {
   const lines: string[] = [];
   if (success) {
     s.bossTrust = Math.min(100, s.bossTrust + 5);
-    s.today.bonus += REPORT_BONUS_SCORE;
+    const score = Math.round(REPORT_BONUS_SCORE * (1 + equipEffects(s).reportScore));
+    s.today.bonus += score;
     s.reportSuccess += 1;
-    lines.push('보고 성공!', `상사 신뢰 +5, 오늘 고과 +${REPORT_BONUS_SCORE}`);
+    lines.push('보고 성공!', `상사 신뢰 +5, 오늘 고과 +${score}`);
   } else {
     s.bossTrust = Math.max(0, s.bossTrust - 5);
     lines.push('보고가 매끄럽지 못했습니다', '상사 신뢰 -5');

@@ -40,8 +40,13 @@ export const MIN_QUALITY = 0.6;
 export const START_REPUTATION = 50;
 export const START_BOSS_TRUST = 50;
 export const START_BUDGET = 300_000;
-/** 하루가 지날 때마다 들어오는 팀 예산 (월 단위 지급은 M6에서 대체) */
-export const DAILY_STIPEND = 120_000;
+/** 전날 등급에 따른 팀 예산 지급 배수 (D는 지급 없음) */
+export const BUDGET_GRADE_MUL: Record<'S' | 'A' | 'B' | 'C' | 'D', number> = { S: 1.5, A: 1.2, B: 1, C: 0.6, D: 0 };
+/** 하루가 지날 때마다 들어오는 팀 예산의 기본 지급액 (직급별). 실제 지급액은 전날 등급 배수가 곱해진다 (M6, PLAN 14장). */
+export const TEAM_BUDGET_BASE: Record<Rank, number> = {
+  RESEARCHER: 120_000, SENIOR: 150_000, PRINCIPAL: 200_000, PART_LEAD: 280_000,
+  TEAM_LEAD: 380_000, DIRECTOR: 500_000, LAB_HEAD: 650_000, DIVISION_HEAD: 800_000,
+};
 export const START_RESOURCES: Resources = { board: 3, vehicle: 4, gpu: 1, coffee: 2 };
 export const RESOURCE_PRICE: Resources = { board: 20_000, vehicle: 15_000, gpu: 50_000, coffee: 3_000 };
 /** 아직 게임플레이에서 쓰이지 않는 리소스 (사용처는 이후 마일스톤) */
@@ -66,14 +71,14 @@ export const DAYS_PER_MONTH = 5;
 export const DAYS_PER_YEAR = 60;
 export const yearOf = (day: number): number => Math.floor((day - 1) / DAYS_PER_YEAR) + 1;
 
-/** 진급 조건 (PLAN 10.3). subs/blocked는 부하직원이 생기는 M6 이후에 풀린다. */
+/** 진급 조건 (PLAN 10.3). blocked는 아직 구현되지 않은 이벤트가 필요한 조건이다. */
 export interface PromotionReq {
   rep: number; // 퇴근 시점 평판 기준
   days: number; // 연속 일수
   minYear: number; // 최소 연차
   edu?: number; // 교육 업무 누적 이수 수
   reports?: number; // 상사 보고 성공 누적 횟수
-  subs?: number; // 부하직원 수 (M6)
+  subs?: number; // 부하직원 수
   cutoff: number; // 심사 합격선
   cooldown: number; // 불합격 시 재도전 대기(일)
   blocked?: string; // 아직 구현되지 않은 조건
@@ -81,8 +86,8 @@ export interface PromotionReq {
 export const PROMOTION: Record<Rank, PromotionReq | null> = {
   RESEARCHER: { rep: 60, days: 3, minYear: 1, edu: 2, cutoff: 60, cooldown: 2 },
   SENIOR: { rep: 65, days: 4, minYear: 1, reports: 2, cutoff: 65, cooldown: 3 },
-  PRINCIPAL: { rep: 70, days: 5, minYear: 2, subs: 1, cutoff: 70, cooldown: 4, blocked: '부하직원 (추후 업데이트)' },
-  PART_LEAD: { rep: 75, days: 6, minYear: 3, subs: 3, cutoff: 75, cooldown: 5, blocked: '추후 업데이트' },
+  PRINCIPAL: { rep: 70, days: 5, minYear: 2, subs: 1, cutoff: 70, cooldown: 4 },
+  PART_LEAD: { rep: 75, days: 6, minYear: 3, subs: 3, reports: 3, cutoff: 75, cooldown: 5 },
   TEAM_LEAD: { rep: 80, days: 7, minYear: 5, cutoff: 80, cooldown: 6, blocked: '추후 업데이트' },
   DIRECTOR: { rep: 85, days: 8, minYear: 7, cutoff: 85, cooldown: 7, blocked: '추후 업데이트' },
   LAB_HEAD: { rep: 90, days: 10, minYear: 10, cutoff: 90, cooldown: 10, blocked: '추후 업데이트' },
@@ -102,7 +107,7 @@ export const STATION_COUNTS: Record<Rank, StationCounts> = {
   DIVISION_HEAD: { pc: 6, build: 3, car: 3 },
 };
 
-/** 월급 (PLAN 14장, 5일마다). 성과급은 최근 5일 등급 평균에 따라 +-20%. 코스튬/부하/팀 예산 연동은 M6. */
+/** 월급 (PLAN 14장, 5일마다). 성과급은 최근 5일 등급 평균에 따라 +-20%.  */
 export const SALARY: Record<Rank, number> = {
   RESEARCHER: 3_000_000, SENIOR: 4_000_000, PRINCIPAL: 5_500_000, PART_LEAD: 7_000_000,
   TEAM_LEAD: 9_000_000, DIRECTOR: 12_000_000, LAB_HEAD: 15_000_000, DIVISION_HEAD: 20_000_000,

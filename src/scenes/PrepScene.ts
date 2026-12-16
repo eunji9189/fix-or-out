@@ -7,11 +7,16 @@ import { InputManager } from '../core/InputManager';
 import { adjustCart, applyPurchase, cartTotal, emptyCart, gameState, type Cart } from '../core/GameState';
 import { money } from '../core/format';
 import { RESOURCE_KEYS, SKILL_KEYS, type ResourceKey } from '../model/Player';
+import { toFor } from '../systems/SubordinateSystem';
 import { isBurnout, promotionStatus, skillLevel } from '../systems/ProgressionSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 
-type Row = ResourceKey | 'START';
-const ROWS: Row[] = [...RESOURCE_KEYS, 'START'];
+type Row = ResourceKey | 'BTN';
+const ROWS: Row[] = [...RESOURCE_KEYS, 'BTN'];
+/** 맨 아래 버튼 줄: 좌/우로 고른다 */
+const BTNS = ['출근하기', '부하 채용', '옷장'] as const;
+/** 채용/옷장 화면에 다녀와도 장바구니가 유지되도록 모듈에 보관한다 */
+let carryCart: Cart | null = null;
 const NAV_REPEAT_MS = 90;
 
 /** 출근 준비 화면 (08:30): 팀 예산으로 리소스를 구매하고 근무를 시작한다. 키보드 조작. */
@@ -20,13 +25,15 @@ export class PrepScene extends Phaser.Scene {
   private scr!: ScreenCanvas;
   private cart: Cart = emptyCart();
   private row = 0;
+  private btn = 0;
   private lastNav = 0;
 
   constructor() { super('Prep'); }
 
   create(): void {
-    this.cart = emptyCart();
-    this.row = 0;
+    this.cart = carryCart && cartTotal(carryCart) <= gameState.teamBudget ? carryCart : emptyCart(); // 채용으로 예산이 줄었으면 비운다
+    carryCart = null;
+    this.row = 0; this.btn = 0;
     this.input2 = new InputManager(this);
     this.scr = new ScreenCanvas(this, 'scr_prep');
     this.draw();
@@ -41,13 +48,14 @@ export class PrepScene extends Phaser.Scene {
       else if (dir === 'down') this.row = (this.row + 1) % ROWS.length;
       else {
         const r = ROWS[this.row];
-        if (r !== 'START') this.cart = adjustCart(this.cart, r, dir === 'right' ? 1 : -1, gameState.teamBudget);
+        if (r === 'BTN') this.btn = (this.btn + (dir === 'right' ? 1 : BTNS.length - 1)) % BTNS.length;
+        else this.cart = adjustCart(this.cart, r, dir === 'right' ? 1 : -1, gameState.teamBudget);
       }
       this.draw();
     }
-    if (this.input2.consumeAction() && ROWS[this.row] === 'START') {
-      applyPurchase(gameState, this.cart);
-      this.scene.start('Office');
+    if (this.input2.consumeAction() && ROWS[this.row] === 'BTN') {
+      if (this.btn === 0) { applyPurchase(gameState, this.cart); this.scene.start('Office'); }
+      else { carryCart = this.cart; this.scene.start(this.btn === 1 ? 'Hire' : 'Wardrobe'); }
     }
     this.input2.consumePause();
   }
@@ -61,6 +69,7 @@ export class PrepScene extends Phaser.Scene {
     c.textRight(`${yearOf(s.day)}년차   08:30 출근 준비`, GAME_WIDTH - 8, 8, '#9ca3af');
     c.text(`평판 ${Math.round(s.reputation)}/100    진급 연속일 ${s.streakDays}/${promo?.days ?? '-'}    상사 신뢰 ${s.bossTrust}`, 8, 28, '#e5e7eb');
     c.text(`팀 예산 ${money(s.teamBudget)}`, 8, 44, '#86efac');
+    c.text(`부하 ${s.subs.length}/${toFor(s)}명`, 200, 46, '#a5f3fc', 9);
     c.textRight(`내 돈 ${money(s.money)}`, GAME_WIDTH - 8, 44, '#86efac');
 
     // 왼쪽: 리소스 구매
@@ -88,9 +97,11 @@ export class PrepScene extends Phaser.Scene {
     c.rect(8, 148, GAME_WIDTH - 16, 1, '#475569');
     c.text(`합계 ${money(total)}`, 8, 153, '#e5e7eb');
     c.text(`잔액 ${money(s.teamBudget - total)}`, 8, 167, '#9ca3af', 9);
-    const startSel = ROWS[this.row] === 'START';
-    c.rect(8, 186, 120, 22, startSel ? '#16a34a' : '#334155');
-    c.text(startSel ? '> 출근하기' : '   출근하기', 16, 191, '#ffffff');
+    BTNS.forEach((label, i) => {
+      const sel = ROWS[this.row] === 'BTN' && this.btn === i;
+      c.rect(8 + i * 100, 198, 94, 22, sel ? (i === 0 ? '#16a34a' : '#2563eb') : '#334155');
+      c.text(`${sel ? '> ' : '   '}${label}`, 16 + i * 100, 203, '#ffffff');
+    });
 
     // 가운데 아래: 오늘 일정
     c.text('오늘 일정', 140, 153, '#9ca3af', 9);
@@ -106,7 +117,7 @@ export class PrepScene extends Phaser.Scene {
       c.text(`다음 진급: ${RANK_KO[ps.next]}`, 318, 153, '#facc15', 9);
       ps.checks.forEach((ck, i) => c.text(`${ck.ok ? 'O' : 'X'} ${ck.label} ${ck.cur !== '-' ? `(${ck.cur})` : ''}`, 318, 167 + i * 12, ck.ok ? '#86efac' : '#94a3b8', 9));
     } else c.text('최고 직급입니다', 318, 153, '#facc15', 9);
-    c.text('위/아래: 선택     좌/우: 수량 조절     출근하기에서 Space: 시작', 8, 254, '#64748b', 9);
+    c.text('위/아래: 선택     좌/우: 수량 조절 / 버튼 고르기     Space: 확인', 8, 254, '#64748b', 9);
     c.refresh();
   }
 }

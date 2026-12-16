@@ -6,6 +6,8 @@ import { DAYS_PER_MONTH } from '../config/balance';
 import type { GameState } from '../core/GameState';
 import type { SkillKey } from '../model/Player';
 import { addSkillXp } from './ProgressionSystem';
+import { applyParty, partyBlockedReason } from './SubordinateSystem';
+import { equipEffects } from './WardrobeSystem';
 
 export const slotsFor = (day: number): number => (day % DAYS_PER_MONTH === 0 ? SLOTS_MONTH_END : SLOTS_NORMAL);
 export const activityDef = (id: ActivityId): ActivityDef => ACTIVITIES.find((a) => a.id === id)!;
@@ -14,6 +16,7 @@ export const activityDef = (id: ActivityId): ActivityDef => ACTIVITIES.find((a) 
 export function blockedReason(s: GameState, id: ActivityId): string | null {
   const a = activityDef(id);
   if (a.disabled) return a.disabled;
+  if (id === 'party') return partyBlockedReason(s);
   if (s.money < a.cost) return '돈이 부족합니다';
   return null;
 }
@@ -22,12 +25,13 @@ export function blockedReason(s: GameState, id: ActivityId): string | null {
 export function applyActivity(s: GameState, id: ActivityId, skill?: SkillKey): string {
   const why = blockedReason(s, id);
   if (why) throw new Error(why);
+  if (id === 'party') { applyParty(s); return '회식! 부하직원 사기 +20 (내일 체력 -10)'; }
   s.money -= activityDef(id).cost;
   switch (id) {
     case 'study': {
       if (!skill) throw new Error('스킬을 골라야 합니다');
       const ups = addSkillXp(s, { [skill]: STUDY_XP });
-      s.stress = Math.min(100, s.stress + 5);
+      s.stress = Math.min(100, s.stress + Math.round(5 * (1 - equipEffects(s).stressGain)));
       return ups.length ? '스킬 레벨이 올랐습니다' : '공부했습니다 (스트레스 +5)';
     }
     case 'game': s.stress = Math.max(0, s.stress - 15); s.stamina = Math.min(s.maxStamina, s.stamina + 10); return '게임으로 기분 전환! (스트레스 -15)';

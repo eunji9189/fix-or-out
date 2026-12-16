@@ -52,7 +52,7 @@ export const ACTIVITIES: readonly ActivityDef[] = [
   { id: 'exercise', label: '운동', cost: 10_000, desc: '최대 체력 +1, 다음 날 이동 속도 +5%' },
   { id: 'hobby', label: '취미', cost: 20_000, desc: '스트레스 -10, 소통 XP +6' },
   { id: 'rest', label: '휴식', cost: 0, desc: '다음 날 체력 100%로 시작' },
-  { id: 'party', label: '회식', cost: 100_000, desc: '부하직원 사기 +20', disabled: '부하직원 필요 (추후)' },
+  { id: 'party', label: '회식', cost: 100_000, desc: '부하직원 사기 +20, 내일 체력 -10' },
   { id: 'overtime', label: '야근', cost: 0, desc: '미완료 업무 처리 (근무 연장)', disabled: '추후 업데이트' },
 ];
 export const STUDY_XP = 12;

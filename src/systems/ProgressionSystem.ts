@@ -9,7 +9,10 @@ import {
 import { applyDayResult, type GameState } from '../core/GameState';
 import { SKILL_KEYS, type Resources, type SkillKey, type Skills } from '../model/Player';
 import type { StepKind, Task } from '../model/Task';
+import { budgetPayout, type BudgetPayout } from './EconomySystem';
 import { clampRep, type DailyResult } from './EvaluationSystem';
+import { addSubWork } from './SubordinateSystem';
+import { equipEffects } from './WardrobeSystem';
 
 // ---- 스킬 ----
 export function skillLevel(xp: number): number {
@@ -23,6 +26,18 @@ export function skillAmountMul(xp: Skills): (kind: StepKind) => number {
   return (kind) => {
     const sk = STEP_SKILL[kind];
     return sk ? 1 - SKILL_SPEED_PER_LEVEL * skillLevel(xp[sk]) : 1;
+  };
+}
+
+/** 스킬 레벨 + 코스튬 효과(코딩 속도, 차량 시험 시간)를 합친 단계별 작업량 배율 */
+export function amountMulFor(s: GameState): (kind: StepKind) => number {
+  const base = skillAmountMul(s.skillXp);
+  const fx = equipEffects(s);
+  return (kind) => {
+    let m = base(kind);
+    if (STEP_SKILL[kind] === 'coding') m *= 1 - fx.codeSpeed;
+    if (kind === 'VEHICLE_TEST') m *= 1 - fx.testSpeed;
+    return m;
   };
 }
 
@@ -69,7 +84,7 @@ export function promotionStatus(s: GameState): PromotionStatus {
   if (req.minYear > 1) checks.push({ label: `${req.minYear}년차 이상`, ok: yearOf(s.day) >= req.minYear, cur: `${yearOf(s.day)}년차` });
   if (req.edu) checks.push({ label: `교육 업무 ${req.edu}개 이수`, ok: s.eduDone >= req.edu, cur: `${Math.min(s.eduDone, req.edu)}/${req.edu}` });
   if (req.reports) checks.push({ label: `상사 보고 ${req.reports}회 성공`, ok: s.reportSuccess >= req.reports, cur: `${Math.min(s.reportSuccess, req.reports)}/${req.reports}` });
-  if (req.subs) checks.push({ label: `부하직원 ${req.subs}명`, ok: s.subordinates >= req.subs, cur: `${s.subordinates}/${req.subs}` });
+  if (req.subs) checks.push({ label: `부하직원 ${req.subs}명`, ok: s.subs.length >= req.subs, cur: `${s.subs.length}/${req.subs}` });
   if (req.blocked) checks.push({ label: req.blocked, ok: false, cur: '-' });
   if (s.promotionCooldown > 0) checks.push({ label: '심사 재도전 대기', ok: false, cur: `${s.promotionCooldown}일` });
   return { next, checks, ready: checks.every((c) => c.ok) };
@@ -119,6 +134,8 @@ export interface Settlement {
   salary: { amount: number; pct: number } | null;
   eduDone: number; // 오늘 이수한 교육 업무 수
   missedMeeting: boolean;
+  delegated: number; // 부하가 끝까지 처리한 업무 수
+  budget: BudgetPayout; // 내일 들어올 팀 예산 (전날 등급 반영, D는 0)
 }
 
 /** 월급: 5일마다 직급 월급 +- 성과급(최근 5일 등급 평균, 최대 +-20%) */
@@ -130,13 +147,16 @@ export function monthlyPay(rank: Rank, history: readonly DailyResult[]): { amoun
 
 /** 퇴근 정산 결과를 진행 상태에 모두 반영한다 (고과, 스킬, 교육 이수, 체력/스트레스, 월급). */
 export function settleDay(
-  s: GameState, r: DailyResult, world: { tasks: readonly Task[]; resources: Resources; vitals: { stamina: number } }, missedMeeting = false,
+  s: GameState, r: DailyResult,
+  world: { tasks: readonly Task[]; resources: Resources; vitals: { stamina: number }; stats?: { delegated: number }; subWork?: Record<number, number> },
+  missedMeeting = false,
 ): Settlement {
   applyDayResult(s, r, world.resources);
   s.moveBuff = false;
   s.stamina = world.vitals.stamina;
   const taken = world.tasks.filter((t) => t.state === 'TAKEN_OVER').length;
-  s.stress = Math.min(100, s.stress + taken * STRESS_PER_TAKEN);
+  s.stress = Math.min(100, s.stress + Math.round(taken * STRESS_PER_TAKEN * (1 - equipEffects(s).stressGain)));
+  addSubWork(s, world.subWork ?? {});
 
   const eduDone = world.tasks.filter((t) => t.state === 'COMPLETED' && t.typeId === 'edu').length;
   s.eduDone += eduDone;
@@ -146,7 +166,10 @@ export function settleDay(
 
   let salary: Settlement['salary'] = null;
   if (r.day % DAYS_PER_MONTH === 0) { salary = monthlyPay(r.rank, s.history); s.money += salary.amount; }
-  const st: Settlement = { skillGains: gains, levelUps, salary, eduDone, missedMeeting };
+  const st: Settlement = {
+    skillGains: gains, levelUps, salary, eduDone, missedMeeting,
+    delegated: world.stats?.delegated ?? 0, budget: budgetPayout(r.rank, r.grade),
+  };
   r.settle = st;
   return st;
 }

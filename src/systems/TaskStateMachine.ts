@@ -2,13 +2,14 @@ import {
   BUILD_DECAY_PER_MIN, BUILD_GRACE_MIN, DUE_RED, DUE_YELLOW, MIN_QUALITY, TIME_MULT,
 } from '../config/balance';
 import { START_STAMINA, STAMINA_DRAIN_HOLD, STAMINA_DRAIN_MASH, STAMINA_EMPTY_SPEED } from '../config/growth';
+import { SUB_STEP_MIN } from '../config/subordinates';
 import { STEP_DEFS, STEP_RESOURCE, taskTypeById } from '../config/tasks';
 import type { ResourceKey, Resources } from '../model/Player';
 import type { Station, StepDef, StepKind, Task, TaskType } from '../model/Task';
 
 export type ActionCode =
   | 'TOOK' | 'PLACED' | 'STARTED' | 'WORKED' | 'PICKED' | 'COMPLETED'
-  | 'WRONG_STATION' | 'NO_RESOURCE' | 'STATION_BUSY' | 'HANDS_FULL' | 'INBOX_EMPTY' | 'WORKING' | 'NOTHING';
+  | 'DELEGATED' | 'SUB_CANT' | 'WRONG_STATION' | 'NO_RESOURCE' | 'STATION_BUSY' | 'HANDS_FULL' | 'INBOX_EMPTY' | 'WORKING' | 'NOTHING';
 export interface ActionResult { code: ActionCode; task?: Task; need?: ResourceKey }
 export interface WorldEvent { type: 'STEP_DONE' | 'ESCALATED' | 'TAKEN_OVER'; task: Task }
 export type DueZone = 'green' | 'yellow' | 'red';
@@ -21,7 +22,13 @@ export class TaskWorld {
   carried: Task | null = null;
   now: number;
   private nextId = 1;
-  stats = { completed: 0, taken: 0, score: 0, penalty: 0 };
+  stats = { completed: 0, taken: 0, score: 0, penalty: 0, delegated: 0 };
+  /** 부하별로 오늘 처리한 단계 수 (퇴근 때 숙련도 XP로 반영) */
+  subWork: Record<number, number> = {};
+  /** 정시 판정 유예(분): 스마트워치 효과 */
+  timeGrace = 0;
+  /** 수동 작업 체력 소모 배율: 안경 효과 */
+  drainMul = 1;
   /** true: due 초과 즉시 상사 처리(테스트용). false: BossAI가 걸어와서 takeOver()를 호출한다. */
   autoTakeOver = true;
   resources: Resources;
@@ -43,15 +50,18 @@ export class TaskWorld {
   inbox(): Task[] { return this.tasks.filter((t) => t.state === 'SPAWNED').sort((a, b) => a.dueAt - b.dueAt); }
   stationAt(x: number, y: number): Station | undefined { return this.stations.find((s) => s.x === x && s.y === y); }
   taskAt(s: Station): Task | undefined { return s.taskId === null ? undefined : this.tasks.find((t) => t.id === s.taskId); }
+  stationOf(t: Task): Station | undefined { return this.stations.find((x) => x.id === t.stationId); }
   stepDef(t: Task): StepDef {
     const kind = t.steps[t.stepIndex];
+    const desk = this.stationOf(t);
+    if (desk?.kind === 'DESK' && desk.sub) return { station: 'DESK', mode: 'auto', amount: SUB_STEP_MIN[kind] / desk.sub.speed }; // 부하가 처리: 게임 분
     const base = STEP_DEFS[kind];
     const mul = this.amountMul(kind);
     return mul === 1 ? base : { ...base, amount: base.amount * mul };
   }
   /** 수동 작업 효율: 체력이 있으면 1, 바닥나면 절반 */
   private effort(): number { return this.vitals.stamina > 0 ? 1 : STAMINA_EMPTY_SPEED; }
-  private drain(n: number): void { this.vitals.stamina = Math.max(0, this.vitals.stamina - n); }
+  private drain(n: number): void { this.vitals.stamina = Math.max(0, this.vitals.stamina - n * this.drainMul); }
   isLastStep(t: Task): boolean { return t.stepIndex === t.steps.length - 1; }
   dueRatio(t: Task): number { return Math.max(0, Math.min(1, (t.dueAt - this.now) / (t.dueAt - t.createdAt))); }
   dueZone(t: Task): DueZone { const r = this.dueRatio(t); return r > DUE_YELLOW ? 'green' : r >= DUE_RED ? 'yellow' : 'red'; }
@@ -137,6 +147,7 @@ export class TaskWorld {
 
   // ---- 내부 ----
   private place(t: Task, s: Station): ActionResult {
+    if (s.kind === 'DESK') return this.delegate(t, s);
     const d = this.stepDef(t);
     if (d.station !== s.kind) return { code: 'WRONG_STATION', task: t };
     const need = STEP_RESOURCE[t.steps[t.stepIndex]];
@@ -148,6 +159,18 @@ export class TaskWorld {
     if (d.mode === 'auto') t.state = 'IN_PROGRESS';
     else if (d.mode === 'instant') return this.checkStepDone(t, s, true) ?? { code: 'PLACED', task: t };
     return { code: 'PLACED', task: t };
+  }
+
+  /** 부하 책상에 업무를 맡긴다: 부하가 이 단계를 처리할 수 있어야 하고, 리소스는 똑같이 든다 */
+  private delegate(t: Task, s: Station): ActionResult {
+    if (!s.sub || !s.sub.handles(t.steps[t.stepIndex])) return { code: 'SUB_CANT', task: t };
+    const need = STEP_RESOURCE[t.steps[t.stepIndex]];
+    if (need && this.resources[need] < 1) return { code: 'NO_RESOURCE', task: t, need };
+    if (need) this.resources[need] -= 1;
+    t.state = 'IN_PROGRESS'; t.stationId = s.id; t.progress = 0; t.stepDoneAt = null;
+    s.taskId = t.id;
+    this.carried = null;
+    return { code: 'DELEGATED', task: t };
   }
 
   private startWork(t: Task): ActionResult {
@@ -166,6 +189,11 @@ export class TaskWorld {
   private checkStepDone(t: Task, s: Station, force = false): ActionResult | null {
     const d = this.stepDef(t);
     if (!force && t.progress < d.amount) return null;
+    if (s.kind === 'DESK' && s.sub) {
+      t.quality = Math.min(1.3, t.quality * s.sub.quality); // 부하의 숙련도/사기가 품질에 반영된다
+      this.subWork[s.sub.subId] = (this.subWork[s.sub.subId] ?? 0) + 1;
+      if (this.isLastStep(t)) this.stats.delegated += 1;
+    }
     if (this.isLastStep(t)) { this.complete(t, s); return { code: 'COMPLETED', task: t }; }
     t.state = 'STEP_DONE'; t.stepDoneAt = this.now; t.progress = 0;
     return { code: 'WORKED', task: t };
@@ -173,7 +201,7 @@ export class TaskWorld {
 
   private pickUp(t: Task, s: Station): ActionResult {
     if (this.carried) return { code: 'HANDS_FULL' };
-    if (t.steps[t.stepIndex] === 'FLASH' && t.stepDoneAt !== null) {
+    if (s.kind === 'BUILD' && t.steps[t.stepIndex] === 'FLASH' && t.stepDoneAt !== null) {
       const late = this.now - t.stepDoneAt - BUILD_GRACE_MIN; // 빌드 늦게 회수 → 품질 하락
       if (late > 0) t.quality = Math.max(MIN_QUALITY, t.quality - late * BUILD_DECAY_PER_MIN);
     }
@@ -184,7 +212,7 @@ export class TaskWorld {
   }
 
   private complete(t: Task, s: Station): void {
-    const r = this.dueRatio(t);
+    const r = Math.max(0, Math.min(1, (t.dueAt - this.now + this.timeGrace) / (t.dueAt - t.createdAt)));
     const mult = r > DUE_YELLOW ? TIME_MULT.early : r >= DUE_RED ? TIME_MULT.normal : TIME_MULT.late;
     t.score = Math.round(t.value * t.quality * mult);
     t.state = 'COMPLETED';

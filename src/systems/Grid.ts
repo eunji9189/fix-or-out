@@ -40,8 +40,9 @@ export function isInteractable(tile: TileName): boolean {
 }
 
 /** 직급에 따라 시설 수를 제한한다: 맵 읽는 순서(위 > 아래, 왼쪽 > 오른쪽)로 앞의 N개만 쓰고 나머지는 잠긴 자리가 된다. */
-export function applyUnlocks(map: GridMap, counts: { pc: number; build: number; car: number }): GridMap {
+export function applyUnlocks(map: GridMap, counts: { pc: number; build: number; car: number; desk?: number }): GridMap {
   const left: Partial<Record<TileName, number>> = { pc: counts.pc, build: counts.build, car: counts.car };
+  if (counts.desk !== undefined) left.sub_desk = counts.desk;
   const tiles = map.tiles.map((row) => row.map((t) => {
     const n = left[t];
     if (n === undefined) return t;

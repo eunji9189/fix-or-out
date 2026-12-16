@@ -1,9 +1,13 @@
 import {
-  DAILY_STIPEND, RESOURCE_PRICE, START_BOSS_TRUST, START_BUDGET, START_MONEY, START_REPUTATION, START_RESOURCES, type Rank,
+  RESOURCE_PRICE, START_BOSS_TRUST, START_BUDGET, START_MONEY, START_REPUTATION, START_RESOURCES, type Rank,
 } from '../config/balance';
 import { NIGHT_RECOVERY, START_STAMINA, STRESS_NIGHT_RECOVERY, emptySkills } from '../config/growth';
 import { RESOURCE_KEYS, type ResourceKey, type Resources, type Skills } from '../model/Player';
+import type { Slot } from '../config/items';
+import { MORALE_DAILY_DROP } from '../config/subordinates';
+import type { Subordinate } from '../model/Subordinate';
 import type { DailyResult } from '../systems/EvaluationSystem';
+import { budgetPayout } from '../systems/EconomySystem';
 
 /** 오늘 하루에만 유효한 이벤트 기록 (다음 날이 되면 초기화) */
 export interface TodayFlags {
@@ -33,7 +37,11 @@ export interface GameState {
   eduDone: number; // 교육 업무 누적 이수
   reportSuccess: number; // 상사 보고 성공 누적
   promotionCooldown: number; // 진급 심사 불합격 후 재도전 대기(일)
-  subordinates: number; // 부하직원 수 (M6)
+  // ---- M6 ----
+  subs: Subordinate[]; // 부하직원 (책상 순서대로 앉는다)
+  nextSubId: number;
+  owned: string[]; // 산 코스튬
+  equipped: Partial<Record<Slot, string>>; // 착용 중 (세트는 상의/하의 두 칸에 같은 id)
   moveBuff: boolean; // 운동 효과: 이 날 이동 속도 +5%
   today: TodayFlags;
 }
@@ -43,7 +51,7 @@ export function newGameState(): GameState {
     day: 1, rank: 'RESEARCHER', reputation: START_REPUTATION, streakDays: 0, bossTrust: START_BOSS_TRUST,
     teamBudget: START_BUDGET, resources: { ...START_RESOURCES }, history: [],
     money: START_MONEY, skillXp: emptySkills(), stamina: START_STAMINA, maxStamina: START_STAMINA, stress: 0,
-    eduDone: 0, reportSuccess: 0, promotionCooldown: 0, subordinates: 0, moveBuff: false, today: newToday(),
+    eduDone: 0, reportSuccess: 0, promotionCooldown: 0, subs: [], nextSubId: 1, owned: [], equipped: {}, moveBuff: false, today: newToday(),
   };
 }
 
@@ -59,10 +67,12 @@ export function applyDayResult(s: GameState, r: DailyResult, resourcesLeft: Reso
   s.history.push(r);
 }
 
-/** 정산 화면을 넘기고 퇴근 후 활동까지 끝나면 다음 날로: 일차 +1, 팀 예산 지급, 하룻밤 회복 */
+/** 정산 화면을 넘기고 퇴근 후 활동까지 끝나면 다음 날로: 일차 +1, 팀 예산 지급(전날 등급 반영), 하룻밤 회복, 부하 사기 */
 export function advanceDay(s: GameState): void {
   s.day += 1;
-  s.teamBudget += DAILY_STIPEND;
+  const last = s.history[s.history.length - 1];
+  if (last) s.teamBudget += budgetPayout(last.rank, last.grade).amount;
+  for (const u of s.subs) { u.praisedToday = false; if (u.type !== 'ai') u.morale = Math.max(0, u.morale - MORALE_DAILY_DROP); }
   s.stamina = Math.min(s.maxStamina, s.stamina + NIGHT_RECOVERY);
   s.stress = Math.max(0, s.stress - STRESS_NIGHT_RECOVERY);
   if (s.promotionCooldown > 0) s.promotionCooldown -= 1;

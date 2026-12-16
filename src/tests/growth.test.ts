@@ -119,12 +119,16 @@ describe('진급', () => {
     advanceDay(s); advanceDay(s);
     expect(s.promotionCooldown).toBe(0); expect(promotionStatus(s).ready).toBe(true);
   });
-  it('선임 > 책임은 상사 보고 2회 성공, 책임 이후는 아직 막혀 있다', () => {
+  it('선임 > 책임은 상사 보고 2회 성공, 책임 > 파트장은 부하 1명이 필요하고, 팀장 이후는 아직 막혀 있다', () => {
     const s = newGameState(); s.rank = 'SENIOR'; s.streakDays = 4;
     expect(promotionStatus(s).ready).toBe(false);
     s.reportSuccess = 2; expect(promotionStatus(s).ready).toBe(true);
-    s.rank = 'PRINCIPAL'; s.streakDays = 5; s.day = 130; s.subordinates = 5;
-    expect(promotionStatus(s).ready).toBe(false); // 부하직원 시스템 전
+    s.rank = 'PRINCIPAL'; s.streakDays = 5; s.day = 130; s.subs = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, name: 'x', type: 'dev' as const, tier: 'INTERN' as const, xp: 0, morale: 70, praisedToday: false }));
+    expect(promotionStatus(s).ready).toBe(true); // 부하 1명 이상이면 충족
+    s.subs = [];
+    expect(promotionStatus(s).ready).toBe(false);
+    s.rank = 'TEAM_LEAD'; s.streakDays = 7; s.day = 400;
+    expect(promotionStatus(s).ready).toBe(false); // 팀 KPI 등 추후 이벤트 필요
   });
   it('연차: 60일마다 1년차씩', () => { expect([1, 60, 61, 121].map(yearOf)).toEqual([1, 1, 2, 3]); });
   it('심사 점수 = 실적 40% + 발표 30% + 질의 30%, 합격선 이상이면 진급하고 연속일이 초기화된다', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OFFICE_MAP } from '../config/maps/office';
-import { DAILY_STIPEND, RANK_BALANCE, START_BUDGET } from '../config/balance';
+import { RANK_BALANCE, START_BUDGET, TEAM_BUDGET_BASE } from '../config/balance';
 import { advanceDay, adjustCart, applyDayResult, applyPurchase, cartTotal, emptyCart, newGameState } from '../core/GameState';
 import type { Station } from '../model/Task';
 import { BossAI } from '../systems/BossAI';
@@ -164,6 +164,6 @@ describe('GameState / 구매', () => {
     const r = evaluateDay({ day: 1, rank: 'RESEARCHER', world: w, reputation: s.reputation, streakDays: 0 });
     applyDayResult(s, r, w.resources); advanceDay(s);
     expect(s.day).toBe(2); expect(s.history.length).toBe(1); expect(s.resources.board).toBe(0);
-    expect(s.teamBudget).toBe(START_BUDGET + DAILY_STIPEND); expect(s.reputation).toBe(r.repAfter);
+    expect(s.teamBudget).toBe(START_BUDGET + Math.round(TEAM_BUDGET_BASE[s.rank] * (r.grade === 'S' ? 1.5 : r.grade === 'A' ? 1.2 : r.grade === 'B' ? 1 : r.grade === 'C' ? 0.6 : 0))); expect(s.reputation).toBe(r.repAfter);
   });
 });

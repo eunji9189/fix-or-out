@@ -7,10 +7,11 @@ import { gameState } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { RNG } from '../core/RNG';
 import {
-  RhythmGame, answerQuiz, applyReportResult, applyWeeklyResult, buildQuiz, commBonus, quizDone, quizMax,
+  RhythmGame, answerQuiz, applyReportResult, applyWeeklyResult, buildQuiz, commBonus, lateMinute, quizDone, quizMax,
   quizPoints, quizRatio, type QuizState,
 } from '../systems/EventSystem';
 import { performanceScore, promotionScore, resolvePromotion } from '../systems/ProgressionSystem';
+import { equipEffects } from '../systems/WardrobeSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 
 export interface EventDone { id: EventId; success: boolean; lines: string[] }
@@ -115,7 +116,7 @@ export class EventScene extends Phaser.Scene {
     if (d.id === 'WEEKLY') this.result = applyWeeklyResult(gameState, this.quiz, d.clockMin ?? 0);
     else if (d.id === 'REPORT') this.result = applyReportResult(gameState, this.quiz);
     else {
-      const quizScore = Math.round(quizRatio(this.quiz) * 100);
+      const quizScore = Math.min(100, Math.round(quizRatio(this.quiz) * 100 * (1 + equipEffects(gameState).promoScore)));
       const score = promotionScore(this.perf, this.presentation, quizScore);
       const from = gameState.rank;
       const r = resolvePromotion(gameState, score);
@@ -146,7 +147,7 @@ export class EventScene extends Phaser.Scene {
       case 'intro':
         def.intro.forEach((l, i) => c.text(l, 16, 50 + i * 20, '#e5e7eb'));
         if (this.data0.id === 'REPORT' && this.data0.docDone) c.text('(오늘 보고서 문서를 미리 끝내 둬서 답변이 한결 수월합니다)', 16, 110, '#86efac', 9);
-        if (this.data0.id === 'WEEKLY' && (this.data0.clockMin ?? 0) > 660) c.text('(지각입니다: 보상이 줄고 상사 신뢰가 떨어집니다)', 16, 110, '#fb923c', 9);
+        if (this.data0.id === 'WEEKLY' && (this.data0.clockMin ?? 0) > lateMinute(gameState)) c.text('(지각입니다: 보상이 줄고 상사 신뢰가 떨어집니다)', 16, 110, '#fb923c', 9);
         c.textRight('Space: 계속', GAME_WIDTH - 8, 252, '#facc15', 9);
         break;
       case 'summary': {

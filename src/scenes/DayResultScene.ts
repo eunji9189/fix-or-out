@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import type { Grade } from '../config/balance';
-import { DAILY_STIPEND } from '../config/balance';
 import { SKILL_KO } from '../config/growth';
 import { SKILL_KEYS } from '../model/Player';
 import { GAME_WIDTH } from '../config/constants';
@@ -60,7 +59,12 @@ export class DayResultScene extends Phaser.Scene {
     c.text(`평판 ${Math.round(r.repBefore)} > ${Math.round(r.repAfter)} (${signed(Math.round(r.repDelta))})${ev}`, 8, 180, '#e5e7eb');
     const promo = r.streakNeeded === null ? '-' : `${r.streakAfter}/${r.streakNeeded}일 (평판 ${r.repNeeded} 이상)`;
     c.text(`진급 연속일 ${promo}`, 8, 196, '#93c5fd');
-    c.text(`상사 신뢰 ${signed(r.trustDelta)}     내일 팀 예산 +${money(DAILY_STIPEND)}`, 8, 214, '#9ca3af', 9);
+    c.text(`상사 신뢰 ${signed(r.trustDelta)}`, 8, 214, '#9ca3af', 9);
+    const bg = r.settle?.budget;
+    if (bg) {
+      if (bg.amount === 0) c.text(`내일 팀 예산: 지급 없음! (${r.grade}등급은 예산이 나오지 않습니다)`, 100, 214, '#f87171', 9);
+      else c.text(`내일 팀 예산 +${money(bg.amount)} (${r.grade}등급 x${bg.mul})`, 100, 214, bg.mul >= 1 ? '#86efac' : '#fb923c', 9);
+    }
     if (r.interview) c.text('면담: 상사가 할 말이 있다고 합니다 (하루 3건 이상 대행)', 8, 228, '#f87171', 9);
     const st = r.settle;
     if (st?.missedMeeting) c.text('팀 주간회의 불참: 평판 -1, 상사 신뢰 -3', 8, 240, '#f87171', 9);
@@ -75,6 +79,7 @@ export class DayResultScene extends Phaser.Scene {
       const gained = SKILL_KEYS.filter((k) => st.skillGains[k]);
       gained.forEach((k, i) => c.text(`${SKILL_KO[k]} +${st.skillGains[k]}${st.levelUps.includes(k) ? '  레벨 업!' : ''}`, 316, 184 + i * 12, st.levelUps.includes(k) ? '#facc15' : '#cbd5e1', 9));
       if (gained.length === 0) c.text('얻은 경험치 없음', 316, 184, '#64748b', 9);
+      if (st.delegated) c.text(`부하가 ${st.delegated}건 끝까지 처리`, 316, 184 + (Math.max(1, gained.length) + (st.eduDone ? 1 : 0)) * 12, '#a5f3fc', 9);
       if (st.eduDone) c.text(`교육 ${st.eduDone}건 이수`, 316, 184 + Math.max(1, gained.length) * 12, '#86efac', 9);
     }
 
