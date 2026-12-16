@@ -21,6 +21,11 @@ export class ScreenCanvas {
     if (color) this.rect(0, 0, this.w, this.h, color);
     return this;
   }
+  /** 캔버스에 직접 그리기 (도트 캐릭터 미리보기 등) */
+  paint(fn: (ctx: CanvasRenderingContext2D) => void): this {
+    fn(this.ctx);
+    return this;
+  }
   rect(x: number, y: number, w: number, h: number, color: string): this {
     this.ctx.fillStyle = color;
     this.ctx.fillRect(x, y, w, h);

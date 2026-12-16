@@ -14,11 +14,15 @@ describe('assets.ts', () => {
 });
 
 describe('computeZoom', () => {
-  it('정수배로 내림하고 1~8로 제한한다', () => {
+  it('2배 이상이면 정수배로 내림하고 1~8로 제한한다', () => {
     expect(computeZoom(1440, 810)).toBe(3);
     expect(computeZoom(1439, 810)).toBe(2);
     expect(computeZoom(3840, 2160)).toBe(8);
     expect(computeZoom(9999, 9999)).toBe(8);
     expect(computeZoom(300, 200)).toBe(1);
+  });
+  it('2배가 안 되는 창은 소수 배율로 꽉 채운다', () => {
+    expect(computeZoom(855, 881)).toBe(1.78);
+    expect(computeZoom(959, 600)).toBe(1.99);
   });
 });

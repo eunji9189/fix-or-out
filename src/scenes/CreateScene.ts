@@ -2,11 +2,12 @@ import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { gameState, type Gender } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
+import { LOOKS, drawCharFrame } from '../core/PixelArt';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 
 export const NAME_MAX = 6;
-const GENDERS: { id: Gender; label: string; color: string }[] = [
-  { id: 'M', label: '남자', color: '#3b82f6' }, { id: 'F', label: '여자', color: '#f472b6' },
+const GENDERS: { id: Gender; label: string }[] = [
+  { id: 'M', label: '남자' }, { id: 'F', label: '여자' },
 ];
 
 /** 캐릭터 만들기: 성별(남/여)과 이름. 이름은 한글 입력(IME)을 위해 화면 밖 HTML input으로 받고 캔버스에 그려 보여 준다. */
@@ -77,8 +78,8 @@ export class CreateScene extends Phaser.Scene {
       const sel = g.id === this.gender;
       c.rect(x, 40, 110, 100, sel ? '#334155' : '#0f172a');
       if (sel) c.rect(x, 40, 110, 2, '#facc15');
-      c.rect(x + 47, 62, 16, 8, '#ffe0bd').rect(x + 45, 70, 20, 28, g.color).rect(x + 45, 98, 8, 10, '#1f2937').rect(x + 57, 98, 8, 10, '#1f2937');
-      if (g.id === 'F') c.rect(x + 45, 58, 20, 5, '#7c2d12');
+      const frame = sel ? [0, 1, 0, 2][Math.floor(time / 250) % 4] : 0; // 고른 쪽은 제자리걸음
+      c.paint((ctx) => drawCharFrame(ctx, g.id === 'F' ? LOOKS.playerF : LOOKS.playerM, 'down', frame, x + 39, 58, 2));
       c.textCenter(`${sel ? '> ' : ''}${g.label}`, 118, sel ? '#ffffff' : '#9ca3af', 11, x + 55);
     });
     c.text('이름', 16, 162, '#93c5fd');

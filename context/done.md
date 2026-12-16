@@ -18,9 +18,10 @@
 | M5. 성장 시스템 | ✅ 완료 | 진급 심사, 직급별 해금, 스킬, 체력/스트레스, 퇴근 후 활동, 회의·보고 이벤트, 월급(기본) |
 | M6. 부하와 경제 | ✅ 완료 | TO, 부하 채용(팀 예산 도입비, AI 최고가), 업무 위임, 사기/숙련도, 팀 예산 등급 연동, 코스튬 상점·효과 |
 | M7. 콘텐츠와 세이브 | 🔶 일부 | 타이틀/세이브, 권고사직 Out, 명예의 전당, 본부장 엔딩, 고객사·경영진 회의, 팀장 이후 진급 조건. **밸런싱과 필드 이슈 이벤트는 미완** |
-| M8 ~ M9 | ⬜ 미착수 | 도트 아트 → 폴리싱 |
+| M8. 도트 아트 | 🔶 진행 중 | 시안 A(파스텔 SD) 확정, 캐릭터·사무실/차고지 타일·코스튬·아이콘 도트 적용. UI 프레임/옷장 미리보기 남음 |
+| M9. 폴리싱 | ⬜ 미착수 | 사운드, 연출, 튜토리얼 |
 
-- 테스트: Vitest **124개 통과** (7개 파일), `tsc --noEmit` 통과, `vite build` 통과.
+- 테스트: Vitest **141개 통과** (8개 파일), `tsc --noEmit` 통과, `vite build` 통과.
 - 저장소: https://github.com/eunji9189/fix-or-out (public, `main`). M5까지 푸시 완료. M6 변경분은 커밋 전/후 상태를 `git log`로 확인.
 
 ---
@@ -89,6 +90,21 @@
 - `tools/fontSubsetPlugin.ts` (Vite 플러그인): 소스에서 실제 쓰는 글자만 BDF에서 추려 `virtual:galmuri-subset` 모듈로 제공 (번들 약 +135KB). 새 한글 문구를 추가하면 개발 서버가 자동으로 다시 불러옴.
 - 폰트에 없는 특수문자(▶ ↑ ₩ 등)는 쓰지 않고 `>`, 단어, `원`으로 대체. 라이선스 고지: `THIRD_PARTY_NOTICES.md`.
 - 글씨가 작다는 피드백으로 HUD/토스트는 2배 가독 크기로 조정, 확대 배율 상한을 4배에서 8배로 상향.
+
+### M8. 도트 아트 (진행 중)
+
+- **스타일 확정**: 시안 3종(A 파스텔 SD / B 레트로 아케이드 / C 쿨톤 미니멀) 중 **A 파스텔 SD** 선택. 시안 페이지: `tools/art-concepts/index.html` (dev 서버에서 `/tools/art-concepts/index.html`).
+- **도트 생성기** (`core/PixelArt.ts`): PNG 대신 코드로 픽셀을 찍는다. 부위 색을 진하게 한 같은 계열 색으로 외곽선 자동 생성, 볼터치, 나무 마루/라벤더 벽 팔레트. `PlaceholderGenerator`가 이걸로 텍스처를 만들므로 `assets.ts`의 키/프레임 이름은 그대로다.
+- **캐릭터**: 플레이어 남/여, 상사(회색 머리·안경·넥타이), 부하(초록), 고객사(보라·방문증), 업무 분배 담당(형광 조끼, 노란 색조 틴트 대체). 4방향 x 걷기 3프레임(오른쪽은 왼쪽 반전).
+- **타일**: 바닥, 벽 정면/윗면/창문(`wall_top`, `wall_window` 추가 — OfficeScene이 아래 칸을 보고 고름), 문, PC 책상, 빌드 랙, 시험 차량, 지시함, 커피 머신, 부하 책상, 상사 책상, 잠긴 자리(천 덮은 책상+자물쇠), 차고지 콘크리트. 타일 위 글자 라벨은 없앰.
+- **피드백 반영**: 머리가 큰 SD 비율(머리 12x12, 둥글게, 처음 14x13은 너무 커서 줄임), 앞머리 결(헤어별 패턴)·머리 광택, 옆모습은 턱 모서리에 옆머리 가닥을 덮어 네모턱 완화, 큰 눈 3x4(속눈썹·동공·하이라이트·밝은 홍채, 캐릭터별 눈동자 색), 볼터치·입. 사무실 바닥은 밝은 회색 타일(줄눈+광택), 차고지는 더 진한 콘크리트.
+- **코스튬**: 색 띠 오버레이를 없애고, 착용 조합마다 플레이어 시트를 새로 그린다(`playerSheetKey`). 아이템별 외형(투블럭, 단발, 체크 셔츠, 후드집업, 블레이저, 조거/슬랙스, 러닝화/안전화, 블루라이트 안경, 스마트워치, 정장).
+- **업무 아이콘**: 장소 색의 둥근 칸 + 한 글자 (색 규칙 유지).
+- **캐릭터 생성 화면**: 사각형 인형 대신 도트 캐릭터 미리보기(고른 쪽은 제자리걸음).
+- **화면 배율**: 2배가 안 되는 작은 창에서는 1배 대신 창에 꽉 차는 소수 배율(예: 855px 창 → 1.78배). 2배 이상은 기존처럼 정수 배율(`core/scale.ts`).
+- **시안 진행 방식**: 그림체 변경은 시안을 먼저 보여주고 컨펌 후 반영.
+- 테스트 141개 통과 (`pixelart.test.ts` 6개, 배율 1개 추가).
+- **아직 안 한 것**: 회의실/이벤트·준비·정산 화면 UI 프레임, 옷장 미리보기, 차량이 한 칸짜리라 작음(2x2 검토), PNG 내보내기(필요하면).
 
 ### M7. 콘텐츠와 세이브
 - **타이틀** (`TitleScene`): 새 게임 / 이어하기 / 명예의 전당. 새 게임은 기존 세이브가 있으면 확인을 받는다. 부팅 시 첫 화면이 Prep에서 타이틀로 바뀜.
@@ -172,19 +188,20 @@
 fix-or-out/
 ├─ context/        PLAN.md, background.md, done.md
 ├─ tools/          fontSubsetPlugin.ts            (갈무리 글자 서브셋 Vite 플러그인)
+│                  art-concepts/                  (M8 그래픽 시안 3종 페이지)
 ├─ THIRD_PARTY_NOTICES.md
 └─ src/
    ├─ main.ts
    ├─ config/      assets, balance, constants, tasks, text, growth, events, subordinates, items, maps/office
    ├─ core/        GameClock, GameState, InputManager, Font, LabelText, PixelFont,
-   │               PlaceholderGenerator, RNG, scale, format
+   │               PlaceholderGenerator, PixelArt, RNG, scale, format
    ├─ model/       Task, Player, Subordinate
    ├─ systems/     Grid, Pathfinding, TaskStateMachine, TaskSpawner, BossAI, EvaluationSystem,
    │               ProgressionSystem, EventSystem, ActivitySystem,
    │               SubordinateSystem, EconomySystem, WardrobeSystem, SaveSystem
    ├─ scenes/      Boot, PlaceholderDemo, Title, Prep, Office, DayResult, AfterWork, Event, Hire, Wardrobe, End
    ├─ ui/          TaskBubble, ScreenCanvas
-   └─ tests/       assets, grid, task, day, growth, economy, m7
+   └─ tests/       assets, grid, task, day, growth, economy, m7, pixelart
 ```
 
 ---

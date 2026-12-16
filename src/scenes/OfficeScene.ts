@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import { SPRITES, TILESETS, charFrame, tileIndex, type Facing } from '../config/assets';
+import { SPRITES, TILESETS, charFrame, tileIndex, type Facing, type TileName } from '../config/assets';
 import { RANK_BALANCE, STATION_COUNTS, rankIndex } from '../config/balance';
 import { SLOTS, itemById } from '../config/items';
+import { dispatcherSheetKey, playerSheetKey } from '../core/PlaceholderGenerator';
 import { DISPATCHER_POS, SUB_TYPE_KO } from '../config/subordinates';
 import { CHAR_H, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config/constants';
 import type { EventId } from '../config/events';
@@ -56,7 +57,6 @@ export class OfficeScene extends Phaser.Scene {
   private hudLeft!: LabelText;
   private res!: LabelText;
   private bubbles!: TaskBubbles;
-  private outfit!: Phaser.GameObjects.Graphics; // 코스튬 색 띠 (플레이스홀더)
   private subG!: Phaser.GameObjects.Graphics; // 부하 사기 막대
   private pauseScr!: ScreenCanvas;
   private clientSprite!: Phaser.GameObjects.Sprite;
@@ -104,7 +104,7 @@ export class OfficeScene extends Phaser.Scene {
       for (let x = 0; x < this.map.w; x++) {
         const t = this.map.tiles[y][x];
         if (t !== 'floor' && t !== 'garage') this.add.image(x * TILE_SIZE, y * TILE_SIZE, key, tileIndex(y >= GARAGE_TOP ? 'garage' : 'floor')).setOrigin(0);
-        this.add.image(x * TILE_SIZE, y * TILE_SIZE, key, tileIndex(t)).setOrigin(0);
+        this.add.image(x * TILE_SIZE, y * TILE_SIZE, key, tileIndex(t === 'wall' ? this.wallTile(x, y) : t)).setOrigin(0);
         const kind = STATION_TILES[t];
         if (kind) stations.push({ id: `${kind}-${x}-${y}`, kind, x, y, taskId: null });
         if (t === 'sub_desk') {
@@ -126,7 +126,7 @@ export class OfficeScene extends Phaser.Scene {
     garageLabel.set('차고지');
     garageLabel.image.setDepth(2);
     if (gameState.dispatcher) {
-      this.add.sprite(DISPATCHER_POS.x * TILE_SIZE, DISPATCHER_POS.y * TILE_SIZE - (CHAR_H - TILE_SIZE), SPRITES.sub.key, charFrame('down', 0)).setOrigin(0).setDepth(DISPATCHER_POS.y + 0.2).setTint(0xfacc15);
+      this.add.sprite(DISPATCHER_POS.x * TILE_SIZE, DISPATCHER_POS.y * TILE_SIZE - (CHAR_H - TILE_SIZE), dispatcherSheetKey(this), charFrame('down', 0)).setOrigin(0).setDepth(DISPATCHER_POS.y + 0.2);
     }
     this.world = new TaskWorld(stations, this.clock.minutes, { ...gameState.resources });
     this.world.vitals = { stamina: gameState.stamina, max: gameState.maxStamina };
@@ -142,14 +142,15 @@ export class OfficeScene extends Phaser.Scene {
 
     this.doorGlow = this.add.graphics().setDepth(400);
     this.highlight = this.add.graphics().setDepth(500);
-    this.sprite = this.add.sprite(0, 0, (gameState.gender === 'F' ? SPRITES.playerF : SPRITES.playerM).key, charFrame('down', 0)).setOrigin(0, 0);
+    // 착용한 코스튬이 반영된 플레이어 시트 (조합마다 한 번만 생성)
+    const outfitItems = [...new Set(SLOTS.map((sl) => gameState.equipped[sl]).filter((v): v is string => !!v))].map(itemById);
+    this.sprite = this.add.sprite(0, 0, playerSheetKey(this, gameState.gender, outfitItems), charFrame('down', 0)).setOrigin(0, 0);
     this.sprite.setPosition(this.pos.x * TILE_SIZE, this.pos.y * TILE_SIZE - (CHAR_H - TILE_SIZE)).setDepth(this.pos.y);
     this.bossSprite = this.add.sprite(BOSS_HOME.x * TILE_SIZE, BOSS_HOME.y * TILE_SIZE - (CHAR_H - TILE_SIZE), SPRITES.boss.key, charFrame('down', 0))
       .setOrigin(0, 0).setDepth(BOSS_HOME.y);
     this.clientSprite = this.add.sprite(CLIENT_POS.x * TILE_SIZE, CLIENT_POS.y * TILE_SIZE - (CHAR_H - TILE_SIZE), SPRITES.client.key, charFrame('up', 0))
       .setOrigin(0).setDepth(CLIENT_POS.y).setVisible(false);
     this.bubbles = new TaskBubbles(this);
-    this.outfit = this.add.graphics();
     this.subG = this.add.graphics().setDepth(590);
 
     this.input2 = new InputManager(this);
@@ -222,7 +223,7 @@ export class OfficeScene extends Phaser.Scene {
     if (this.input2.isActionHeld() && !this.moving) this.holdWork(dtSec, time);
 
     this.drawBubbles(time);
-    this.drawOutfit();
+    this.drawSubMorale();
     this.refreshHud();
   }
 
@@ -247,13 +248,15 @@ export class OfficeScene extends Phaser.Scene {
 
   private drawPause(): void {
     const c = this.pauseScr.clear('rgba(0,0,0,0.6)');
-    c.rect(110, 80, 260, 100, '#1b2a41').rect(110, 80, 260, 2, '#facc15');
+    // 항목 수(개발용 항목 포함)에 맞춰 패널 높이와 안내 줄 위치를 정한다
+    const hintY = 116 + PAUSE_ITEMS.length * 18 + 4;
+    c.rect(110, 80, 260, hintY + 18 - 80, '#1b2a41').rect(110, 80, 260, 2, '#facc15');
     c.textCenter('일시정지', 92, '#facc15', 14);
     PAUSE_ITEMS.forEach((it, i) => {
       const sel = i === this.pauseRow;
       c.textCenter(`${sel ? '> ' : '   '}${it}`, 116 + i * 18, sel ? '#ffffff' : '#94a3b8');
     });
-    c.textCenter('ESC: 돌아가기    Space: 확인', 160, '#64748b', 9);
+    c.textCenter('ESC: 돌아가기    Space: 확인', hintY, '#64748b', 9);
     c.refresh();
   }
 
@@ -533,24 +536,15 @@ export class OfficeScene extends Phaser.Scene {
     return u ? `${u.name} (${SUB_TYPE_KO[u.type]}, 사기 ${u.morale}${lowMorale(u) ? '!' : ''})` : '빈 부하 자리';
   }
 
-  /** 코스튬 색 띠를 플레이어 스프라이트 위에 겹쳐 그린다 (플레이스홀더. M8에서 도트 레이어로 교체) */
-  private drawOutfit(): void {
-    const g = this.outfit;
-    g.clear();
-    g.setDepth(this.sprite.depth + 0.1);
-    const x = this.sprite.x;
-    const y = this.sprite.y;
-    const BANDS: Record<(typeof SLOTS)[number], [number, number, number, number]> = {
-      hair: [3, 1, 10, 3], top: [2, 11, 12, 5], bottom: [3, 16, 10, 4], shoes: [2, 20, 12, 2], acc: [11, 9, 3, 3],
-    };
-    for (const slot of SLOTS) {
-      const id = gameState.equipped[slot];
-      if (!id) continue;
-      const [bx, by, bw, bh] = BANDS[slot];
-      g.fillStyle(itemById(id).color, 1);
-      g.fillRect(x + bx, y + by, bw, bh);
-    }
-    // 부하 사기 막대: 책상 아래쪽에 3px
+  /** 벽 타일 모양: 아래도 벽이면 윗면, 아래가 바닥이면 정면 (4칸마다 창문) */
+  private wallTile(x: number, y: number): TileName {
+    const below = this.map.tiles[y + 1]?.[x];
+    if (!below || below === 'wall') return 'wall_top';
+    return x % 4 === 2 ? 'wall_window' : 'wall';
+  }
+
+  /** 부하 사기 막대: 책상 아래쪽에 3px */
+  private drawSubMorale(): void {
     const sg = this.subG;
     sg.clear();
     for (const st of this.world.stations) {

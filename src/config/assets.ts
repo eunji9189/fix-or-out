@@ -14,6 +14,7 @@ export const charFrame = (facing: Facing, n: number): string => `${facing}_${n}`
 // ---- 타일 ----
 export const TILE_NAMES = [
   'floor', 'wall', 'pc', 'build', 'car', 'inbox', 'coffee', 'boss_desk', 'door', 'sub_desk', 'garage', 'locked',
+  'wall_top', 'wall_window', // 벽 윗면(아래도 벽), 창문 달린 벽 정면 (OfficeScene이 위치로 골라 쓴다)
 ] as const;
 export type TileName = (typeof TILE_NAMES)[number];
 export const tileIndex = (n: TileName): number => TILE_NAMES.indexOf(n);

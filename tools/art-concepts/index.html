@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Fix or Out 그래픽 시안</title>
+<style>
+  body { font-family: sans-serif; background: #2a2a33; color: #eee; margin: 16px; }
+  canvas { image-rendering: pixelated; display: block; margin: 6px 0; background: #fff; }
+  section { margin-bottom: 28px; }
+</style>
+<section id="A"><h2>A. 파스텔 SD</h2></section>
+<section id="B"><h2>B. 레트로 아케이드</h2></section>
+<section id="C"><h2>C. 쿨톤 미니멀</h2></section>
+<script src="concepts.js"></script>
+<script>for (const k of ['A', 'B', 'C']) FixOrOutArt.renderConcept(k, document.getElementById(k));</script>
