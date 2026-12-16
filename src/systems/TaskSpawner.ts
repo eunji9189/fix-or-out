@@ -1,4 +1,4 @@
-import { INBOX_CAPACITY, INITIAL_TASKS, type RankBalance } from '../config/balance';
+import { INBOX_CAPACITY, INITIAL_TASKS, rankIndex, type Rank, type RankBalance } from '../config/balance';
 import { TASK_TYPES } from '../config/tasks';
 import type { RNG } from '../core/RNG';
 import type { Task } from '../model/Task';
@@ -9,7 +9,7 @@ export class TaskSpawner {
   private nextAt: number;
   private started = false;
 
-  constructor(private rng: RNG, private bal: RankBalance, startNow: number) { this.nextAt = startNow; }
+  constructor(private rng: RNG, private bal: RankBalance, startNow: number, private rank: Rank = 'RESEARCHER') { this.nextAt = startNow; }
 
   update(world: TaskWorld, day: number): Task[] {
     const out: Task[] = [];
@@ -31,7 +31,7 @@ export class TaskSpawner {
   }
 
   private spawnOne(world: TaskWorld, day: number): Task {
-    const pool = TASK_TYPES.filter((t) => t.minDay <= day);
+    const pool = TASK_TYPES.filter((t) => t.minDay <= day && rankIndex(this.rank) >= rankIndex(t.minRank ?? 'RESEARCHER'));
     return world.spawn(this.rng.pickWeighted(pool, (t) => t.weight), this.bal.baseDue);
   }
 }

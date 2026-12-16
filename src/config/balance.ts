@@ -45,7 +45,7 @@ export const DAILY_STIPEND = 120_000;
 export const START_RESOURCES: Resources = { board: 3, vehicle: 4, gpu: 1, coffee: 2 };
 export const RESOURCE_PRICE: Resources = { board: 20_000, vehicle: 15_000, gpu: 50_000, coffee: 3_000 };
 /** 아직 게임플레이에서 쓰이지 않는 리소스 (사용처는 이후 마일스톤) */
-export const UNUSED_RESOURCES: readonly (keyof Resources)[] = ['gpu', 'coffee'];
+export const UNUSED_RESOURCES: readonly (keyof Resources)[] = [];
 
 /** 상사가 업무를 가져갔을 때 신뢰도 감소, 하루 N건 이상이면 면담 */
 export const BOSS_TRUST_LOSS = 5;
@@ -56,9 +56,56 @@ export type Grade = 'S' | 'A' | 'B' | 'C' | 'D';
 export const GRADE_MIN_RATE: readonly [Grade, number][] = [['S', 1.3], ['A', 1.05], ['B', 0.85], ['C', 0.6]];
 export const REP_DELTA: Record<Grade, number> = { S: 6, A: 3, B: 1, C: -2, D: -5 };
 
-/** 진급 조건 중 평판/연속일 (PLAN 10.3). 추가 조건과 심사 이벤트는 M5. */
-export const PROMOTION: Record<Rank, { rep: number; days: number } | null> = {
-  RESEARCHER: { rep: 60, days: 3 }, SENIOR: { rep: 65, days: 4 }, PRINCIPAL: { rep: 70, days: 5 },
-  PART_LEAD: { rep: 75, days: 6 }, TEAM_LEAD: { rep: 80, days: 7 }, DIRECTOR: { rep: 85, days: 8 },
-  LAB_HEAD: { rep: 90, days: 10 }, DIVISION_HEAD: null,
+// ---- M5: 성장 ----
+export const RANKS: readonly Rank[] = ['RESEARCHER', 'SENIOR', 'PRINCIPAL', 'PART_LEAD', 'TEAM_LEAD', 'DIRECTOR', 'LAB_HEAD', 'DIVISION_HEAD'];
+export const rankIndex = (r: Rank): number => RANKS.indexOf(r);
+export const nextRank = (r: Rank): Rank | null => RANKS[rankIndex(r) + 1] ?? null;
+
+/** 1개월 = 근무일 5일, 1년차 = 60일 (PLAN 5장) */
+export const DAYS_PER_MONTH = 5;
+export const DAYS_PER_YEAR = 60;
+export const yearOf = (day: number): number => Math.floor((day - 1) / DAYS_PER_YEAR) + 1;
+
+/** 진급 조건 (PLAN 10.3). subs/blocked는 부하직원이 생기는 M6 이후에 풀린다. */
+export interface PromotionReq {
+  rep: number; // 퇴근 시점 평판 기준
+  days: number; // 연속 일수
+  minYear: number; // 최소 연차
+  edu?: number; // 교육 업무 누적 이수 수
+  reports?: number; // 상사 보고 성공 누적 횟수
+  subs?: number; // 부하직원 수 (M6)
+  cutoff: number; // 심사 합격선
+  cooldown: number; // 불합격 시 재도전 대기(일)
+  blocked?: string; // 아직 구현되지 않은 조건
+}
+export const PROMOTION: Record<Rank, PromotionReq | null> = {
+  RESEARCHER: { rep: 60, days: 3, minYear: 1, edu: 2, cutoff: 60, cooldown: 2 },
+  SENIOR: { rep: 65, days: 4, minYear: 1, reports: 2, cutoff: 65, cooldown: 3 },
+  PRINCIPAL: { rep: 70, days: 5, minYear: 2, subs: 1, cutoff: 70, cooldown: 4, blocked: '부하직원 (추후 업데이트)' },
+  PART_LEAD: { rep: 75, days: 6, minYear: 3, subs: 3, cutoff: 75, cooldown: 5, blocked: '추후 업데이트' },
+  TEAM_LEAD: { rep: 80, days: 7, minYear: 5, cutoff: 80, cooldown: 6, blocked: '추후 업데이트' },
+  DIRECTOR: { rep: 85, days: 8, minYear: 7, cutoff: 85, cooldown: 7, blocked: '추후 업데이트' },
+  LAB_HEAD: { rep: 90, days: 10, minYear: 10, cutoff: 90, cooldown: 10, blocked: '추후 업데이트' },
+  DIVISION_HEAD: null,
 };
+
+/** 직급별 사용 가능한 시설 수 (맵에는 최대치가 배치돼 있고, 나머지는 잠긴 자리로 보인다) */
+export interface StationCounts { pc: number; build: number; car: number }
+export const STATION_COUNTS: Record<Rank, StationCounts> = {
+  RESEARCHER: { pc: 3, build: 1, car: 2 },
+  SENIOR: { pc: 4, build: 2, car: 2 },
+  PRINCIPAL: { pc: 5, build: 2, car: 3 },
+  PART_LEAD: { pc: 5, build: 3, car: 3 },
+  TEAM_LEAD: { pc: 6, build: 3, car: 3 },
+  DIRECTOR: { pc: 6, build: 3, car: 3 },
+  LAB_HEAD: { pc: 6, build: 3, car: 3 },
+  DIVISION_HEAD: { pc: 6, build: 3, car: 3 },
+};
+
+/** 월급 (PLAN 14장, 5일마다). 성과급은 최근 5일 등급 평균에 따라 +-20%. 코스튬/부하/팀 예산 연동은 M6. */
+export const SALARY: Record<Rank, number> = {
+  RESEARCHER: 3_000_000, SENIOR: 4_000_000, PRINCIPAL: 5_500_000, PART_LEAD: 7_000_000,
+  TEAM_LEAD: 9_000_000, DIRECTOR: 12_000_000, LAB_HEAD: 15_000_000, DIVISION_HEAD: 20_000_000,
+};
+export const GRADE_BONUS: Record<Grade, number> = { S: 0.2, A: 0.1, B: 0, C: -0.1, D: -0.2 };
+export const START_MONEY = 300_000;

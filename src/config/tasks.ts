@@ -21,13 +21,17 @@ export const STEP_ICON: Record<StepKind, IconName> = {
   EDU: 'EDU', VIDEO_CALL: 'VID', FLASH: 'FLS', VEHICLE_TEST: 'TST', LOGGING: 'LOG',
 };
 
-/** M2에서 쓰는 업무 유형 (PLAN 8.1 중 선임 이상/고정 시각 업무 제외). dueMul은 파이프라인 길이 보정. */
+/** 업무 유형 (PLAN 8.1 중 고정 시각 업무인 화상회의 제외). dueMul은 파이프라인 길이 보정. */
 export const TASK_TYPES: readonly TaskType[] = [
   { id: 'doc', label: '문서', steps: ['DOC'], value: 10, dueMul: 1, weight: 3, minDay: 1 },
   { id: 'edu', label: '교육', steps: ['EDU'], value: 5, dueMul: 1.2, weight: 1, minDay: 1 },
   { id: 'feature', label: '기능개발', steps: ['CODE', 'COMMIT'], value: 20, dueMul: 1.3, weight: 3, minDay: 1 },
   { id: 'bugfix', label: '버그수정', steps: ['CODE', 'FLASH', 'VEHICLE_TEST', 'COMMIT'], value: 35, dueMul: 2.2, weight: 2, minDay: 2 },
   { id: 'logging', label: '로깅', steps: ['LOGGING', 'VERIFY'], value: 25, dueMul: 1.5, weight: 2, minDay: 3 },
+  // 직급 해금 업무 (M5)
+  { id: 'train', label: '모델학습', steps: ['TRAIN', 'VERIFY', 'FLASH', 'VEHICLE_TEST'], value: 50, dueMul: 2.8, weight: 1, minDay: 1, minRank: 'SENIOR' },
+  { id: 'release', label: '릴리즈', steps: ['COMMIT', 'FLASH', 'VEHICLE_TEST', 'DOC'], value: 60, dueMul: 2.6, weight: 1, minDay: 1, minRank: 'SENIOR' },
+  { id: 'hotfix', label: '긴급수정', steps: ['CODE', 'FLASH', 'VEHICLE_TEST'], value: 80, dueMul: 1.5, weight: 1, minDay: 1, minRank: 'PRINCIPAL' },
 ];
 
 export const taskTypeById = (id: string): TaskType => {

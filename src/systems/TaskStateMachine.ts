@@ -1,9 +1,10 @@
 import {
   BUILD_DECAY_PER_MIN, BUILD_GRACE_MIN, DUE_RED, DUE_YELLOW, MIN_QUALITY, TIME_MULT,
 } from '../config/balance';
+import { START_STAMINA, STAMINA_DRAIN_HOLD, STAMINA_DRAIN_MASH, STAMINA_EMPTY_SPEED } from '../config/growth';
 import { STEP_DEFS, STEP_RESOURCE, taskTypeById } from '../config/tasks';
 import type { ResourceKey, Resources } from '../model/Player';
-import type { Station, StepDef, Task, TaskType } from '../model/Task';
+import type { Station, StepDef, StepKind, Task, TaskType } from '../model/Task';
 
 export type ActionCode =
   | 'TOOK' | 'PLACED' | 'STARTED' | 'WORKED' | 'PICKED' | 'COMPLETED'
@@ -24,6 +25,10 @@ export class TaskWorld {
   /** true: due 초과 즉시 상사 처리(테스트용). false: BossAI가 걸어와서 takeOver()를 호출한다. */
   autoTakeOver = true;
   resources: Resources;
+  /** 체력: 연타/홀드 작업으로 소모되고, 0이면 작업 속도가 절반이 된다 (PLAN 13장) */
+  vitals = { stamina: START_STAMINA, max: START_STAMINA };
+  /** 단계별 작업량 배율 (스킬 레벨이 낮춰 준다). 기본 1 */
+  amountMul: (kind: StepKind) => number = () => 1;
 
   constructor(public stations: Station[], startNow = 0, resources?: Resources) {
     this.now = startNow;
@@ -38,7 +43,15 @@ export class TaskWorld {
   inbox(): Task[] { return this.tasks.filter((t) => t.state === 'SPAWNED').sort((a, b) => a.dueAt - b.dueAt); }
   stationAt(x: number, y: number): Station | undefined { return this.stations.find((s) => s.x === x && s.y === y); }
   taskAt(s: Station): Task | undefined { return s.taskId === null ? undefined : this.tasks.find((t) => t.id === s.taskId); }
-  stepDef(t: Task): StepDef { return STEP_DEFS[t.steps[t.stepIndex]]; }
+  stepDef(t: Task): StepDef {
+    const kind = t.steps[t.stepIndex];
+    const base = STEP_DEFS[kind];
+    const mul = this.amountMul(kind);
+    return mul === 1 ? base : { ...base, amount: base.amount * mul };
+  }
+  /** 수동 작업 효율: 체력이 있으면 1, 바닥나면 절반 */
+  private effort(): number { return this.vitals.stamina > 0 ? 1 : STAMINA_EMPTY_SPEED; }
+  private drain(n: number): void { this.vitals.stamina = Math.max(0, this.vitals.stamina - n); }
   isLastStep(t: Task): boolean { return t.stepIndex === t.steps.length - 1; }
   dueRatio(t: Task): number { return Math.max(0, Math.min(1, (t.dueAt - this.now) / (t.dueAt - t.createdAt))); }
   dueZone(t: Task): DueZone { const r = this.dueRatio(t); return r > DUE_YELLOW ? 'green' : r >= DUE_RED ? 'yellow' : 'red'; }
@@ -82,7 +95,7 @@ export class TaskWorld {
       case 'AT_STATION': return this.startWork(t);
       case 'IN_PROGRESS': {
         const d = this.stepDef(t);
-        if (d.mode === 'mash') { t.progress += 1; return this.checkStepDone(t, s) ?? { code: 'WORKED', task: t }; }
+        if (d.mode === 'mash') { t.progress += this.effort(); this.drain(STAMINA_DRAIN_MASH); return this.checkStepDone(t, s) ?? { code: 'WORKED', task: t }; }
         return { code: 'WORKING', task: t };
       }
       case 'STEP_DONE': return this.pickUp(t, s);
@@ -94,7 +107,8 @@ export class TaskWorld {
   hold(s: Station, dtSec: number): ActionResult | null {
     const t = this.taskAt(s);
     if (!t || t.state !== 'IN_PROGRESS' || this.stepDef(t).mode !== 'hold') return null;
-    t.progress += dtSec;
+    t.progress += dtSec * this.effort();
+    this.drain(STAMINA_DRAIN_HOLD * dtSec);
     return this.checkStepDone(t, s);
   }
 
@@ -140,7 +154,8 @@ export class TaskWorld {
     t.state = 'IN_PROGRESS';
     const d = this.stepDef(t);
     if (d.mode === 'mash') {
-      t.progress = 1;
+      t.progress = this.effort();
+      this.drain(STAMINA_DRAIN_MASH);
       const s = this.stations.find((x) => x.id === t.stationId)!;
       return this.checkStepDone(t, s) ?? { code: 'STARTED', task: t };
     }

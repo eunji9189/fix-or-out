@@ -42,5 +42,23 @@ export class ScreenCanvas {
     drawText(this.ctx, letter, Math.floor(cx - textWidth(letter, scale) / 2), y, color, scale);
     return this;
   }
+  /** 방향 화살표(채운 다각형). 발표 리듬 미니게임용 */
+  arrow(dir: 'up' | 'down' | 'left' | 'right', cx: number, cy: number, size: number, color: string): this {
+    const c = this.ctx;
+    const r = size / 2;
+    const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir];
+    // 로컬 좌표 (앞쪽 f, 옆쪽 s) -> 화면 좌표
+    const pts: [number, number][] = [[1, 0], [0.1, 1], [0.1, 0.4], [-1, 0.4], [-1, -0.4], [0.1, -0.4], [0.1, -1]];
+    c.fillStyle = color;
+    c.beginPath();
+    pts.forEach(([f, sd], i) => {
+      const x = cx + (dx * f + -dy * sd) * r;
+      const y = cy + (dy * f + dx * sd) * r;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    });
+    c.closePath();
+    c.fill();
+    return this;
+  }
   refresh(): this { this.tex.refresh(); return this; }
 }

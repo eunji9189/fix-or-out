@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import type { Grade } from '../config/balance';
 import { DAILY_STIPEND } from '../config/balance';
+import { SKILL_KO } from '../config/growth';
+import { SKILL_KEYS } from '../model/Player';
 import { GAME_WIDTH } from '../config/constants';
 import { RANK_KO } from '../config/text';
 import { InputManager } from '../core/InputManager';
-import { advanceDay, gameState } from '../core/GameState';
 import { money, signed } from '../core/format';
 import type { DailyResult } from '../systems/EvaluationSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
@@ -29,8 +30,7 @@ export class DayResultScene extends Phaser.Scene {
 
   update(): void {
     if (this.input2.consumeAction()) {
-      advanceDay(gameState);
-      this.scene.start('Prep');
+      this.scene.start('AfterWork');
     }
     this.input2.consumePause();
   }
@@ -53,13 +53,30 @@ export class DayResultScene extends Phaser.Scene {
     if (r.unfinished.length) c.text(`미완료 ${r.unfinished.length}건 (감점 없음)`, 8, 128, '#9ca3af', 9);
 
     c.rect(8, 142, 300, 1, '#475569');
-    c.text(`점수 ${r.earned} - ${r.penalty} = ${r.net}`, 8, 148, '#e5e7eb');
-    c.text(`기대 점수 ${r.target}     달성률 ${Math.round(r.rate * 100)}%`, 8, 164, '#e5e7eb');
-    c.text(`평판 ${Math.round(r.repBefore)} > ${Math.round(r.repAfter)} (${signed(Math.round(r.repDelta))})`, 8, 180, '#e5e7eb');
+    const bonus = r.bonus ? ` + 보고 ${r.bonus}` : '';
+    c.text(`점수 ${r.earned}${bonus} - ${r.penalty} = ${r.net}`, 8, 148, '#e5e7eb');
+    c.text(`기대 점수 ${r.target}${r.burnout ? ' (번아웃)' : ''}     달성률 ${Math.round(r.rate * 100)}%`, 8, 164, r.burnout ? '#fb923c' : '#e5e7eb');
+    const ev = r.eventRep ? `  (회의 ${signed(r.eventRep)})` : '';
+    c.text(`평판 ${Math.round(r.repBefore)} > ${Math.round(r.repAfter)} (${signed(Math.round(r.repDelta))})${ev}`, 8, 180, '#e5e7eb');
     const promo = r.streakNeeded === null ? '-' : `${r.streakAfter}/${r.streakNeeded}일 (평판 ${r.repNeeded} 이상)`;
     c.text(`진급 연속일 ${promo}`, 8, 196, '#93c5fd');
     c.text(`상사 신뢰 ${signed(r.trustDelta)}     내일 팀 예산 +${money(DAILY_STIPEND)}`, 8, 214, '#9ca3af', 9);
     if (r.interview) c.text('면담: 상사가 할 말이 있다고 합니다 (하루 3건 이상 대행)', 8, 228, '#f87171', 9);
+    const st = r.settle;
+    if (st?.missedMeeting) c.text('팀 주간회의 불참: 평판 -1, 상사 신뢰 -3', 8, 240, '#f87171', 9);
+    if (st?.salary) {
+      const pct = Math.round(st.salary.pct * 100);
+      c.text(`월급날! +${money(st.salary.amount)} (성과급 ${signed(pct)}%)`, 8, 240, '#86efac', 9);
+    }
+
+    // 성장: 오늘 얻은 스킬 XP와 레벨 업
+    if (st) {
+      c.text('오늘의 성장', 316, 170, '#93c5fd', 9);
+      const gained = SKILL_KEYS.filter((k) => st.skillGains[k]);
+      gained.forEach((k, i) => c.text(`${SKILL_KO[k]} +${st.skillGains[k]}${st.levelUps.includes(k) ? '  레벨 업!' : ''}`, 316, 184 + i * 12, st.levelUps.includes(k) ? '#facc15' : '#cbd5e1', 9));
+      if (gained.length === 0) c.text('얻은 경험치 없음', 316, 184, '#64748b', 9);
+      if (st.eduDone) c.text(`교육 ${st.eduDone}건 이수`, 316, 184 + Math.max(1, gained.length) * 12, '#86efac', 9);
+    }
 
     // 등급 박스
     const boxX = 340, boxW = 126;
@@ -67,7 +84,7 @@ export class DayResultScene extends Phaser.Scene {
     c.textCenter('오늘의 등급', 42, '#9ca3af', 9, boxX + boxW / 2);
     c.big(r.grade, boxX + boxW / 2, 70, GRADE_COLOR[r.grade]);
 
-    c.textRight('Space: 다음 날로', GAME_WIDTH - 8, 252, '#facc15', 9);
+    c.textRight('Space: 퇴근 후 활동으로', GAME_WIDTH - 8, 252, '#facc15', 9);
     c.refresh();
   }
 }

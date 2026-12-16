@@ -13,7 +13,7 @@ export const charFrame = (facing: Facing, n: number): string => `${facing}_${n}`
 
 // ---- 타일 ----
 export const TILE_NAMES = [
-  'floor', 'wall', 'pc', 'build', 'car', 'inbox', 'coffee', 'boss_desk', 'door', 'sub_desk',
+  'floor', 'wall', 'pc', 'build', 'car', 'inbox', 'coffee', 'boss_desk', 'door', 'sub_desk', 'garage', 'locked',
 ] as const;
 export type TileName = (typeof TILE_NAMES)[number];
 export const tileIndex = (n: TileName): number => TILE_NAMES.indexOf(n);

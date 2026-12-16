@@ -16,7 +16,7 @@ const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
 const TILE_BG: Record<TileName, string> = {
   floor: '#e8e1d4', wall: '#8b8fa3', pc: '#3b82f6', build: '#f97316', car: '#9ca3af',
-  inbox: '#eab308', coffee: '#92400e', boss_desk: '#b91c1c', door: '#14b8a6', sub_desk: '#15803d',
+  inbox: '#eab308', coffee: '#92400e', boss_desk: '#b91c1c', door: '#14b8a6', sub_desk: '#15803d', garage: '#5b6575', locked: '#3f3f46',
 };
 
 function drawTileset(scene: Phaser.Scene, key: string): void {

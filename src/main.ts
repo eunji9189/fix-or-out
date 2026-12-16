@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/constants';
 import { computeZoom } from './core/scale';
+import { AfterWorkScene } from './scenes/AfterWorkScene';
 import { BootScene } from './scenes/BootScene';
+import { EventScene } from './scenes/EventScene';
 import { DayResultScene } from './scenes/DayResultScene';
 import { OfficeScene } from './scenes/OfficeScene';
 import { PlaceholderDemoScene } from './scenes/PlaceholderDemoScene';
@@ -21,7 +23,7 @@ function start(): void {
       zoom: computeZoom(window.innerWidth, window.innerHeight),
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene],
+    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene],
   });
 
   window.addEventListener('resize', () => {

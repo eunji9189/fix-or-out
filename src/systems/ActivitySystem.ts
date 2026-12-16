@@ -1,0 +1,39 @@
+/** 퇴근 후 활동 (PLAN 13장). 슬롯 수, 선택 가능 여부, 효과 반영. */
+import {
+  ACTIVITIES, MAX_STAMINA_CAP, SLOTS_MONTH_END, SLOTS_NORMAL, STUDY_XP, type ActivityDef, type ActivityId,
+} from '../config/growth';
+import { DAYS_PER_MONTH } from '../config/balance';
+import type { GameState } from '../core/GameState';
+import type { SkillKey } from '../model/Player';
+import { addSkillXp } from './ProgressionSystem';
+
+export const slotsFor = (day: number): number => (day % DAYS_PER_MONTH === 0 ? SLOTS_MONTH_END : SLOTS_NORMAL);
+export const activityDef = (id: ActivityId): ActivityDef => ACTIVITIES.find((a) => a.id === id)!;
+
+/** 선택할 수 없는 이유 (없으면 null) */
+export function blockedReason(s: GameState, id: ActivityId): string | null {
+  const a = activityDef(id);
+  if (a.disabled) return a.disabled;
+  if (s.money < a.cost) return '돈이 부족합니다';
+  return null;
+}
+
+/** 활동 1회를 반영하고 결과 문구를 돌려준다. skill은 자기계발에서 고른 스킬. */
+export function applyActivity(s: GameState, id: ActivityId, skill?: SkillKey): string {
+  const why = blockedReason(s, id);
+  if (why) throw new Error(why);
+  s.money -= activityDef(id).cost;
+  switch (id) {
+    case 'study': {
+      if (!skill) throw new Error('스킬을 골라야 합니다');
+      const ups = addSkillXp(s, { [skill]: STUDY_XP });
+      s.stress = Math.min(100, s.stress + 5);
+      return ups.length ? '스킬 레벨이 올랐습니다' : '공부했습니다 (스트레스 +5)';
+    }
+    case 'game': s.stress = Math.max(0, s.stress - 15); s.stamina = Math.min(s.maxStamina, s.stamina + 10); return '게임으로 기분 전환! (스트레스 -15)';
+    case 'exercise': s.maxStamina = Math.min(MAX_STAMINA_CAP, s.maxStamina + 1); s.moveBuff = true; return '운동 완료 (최대 체력 +1, 내일 이동 속도 +5%)';
+    case 'hobby': s.stress = Math.max(0, s.stress - 10); addSkillXp(s, { comm: 6 }); return '취미 생활 (스트레스 -10, 소통 XP +6)';
+    case 'rest': s.stamina = s.maxStamina; return '푹 쉬었습니다 (내일 체력 100%)';
+    default: throw new Error('지원하지 않는 활동');
+  }
+}

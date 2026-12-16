@@ -9,7 +9,7 @@ export const DELTA: Record<Facing, Vec> = {
 
 const CHAR_TO_TILE: Record<string, TileName> = {
   '.': 'floor', '#': 'wall', P: 'pc', B: 'build', C: 'coffee', I: 'inbox',
-  S: 'boss_desk', U: 'sub_desk', D: 'door', V: 'car',
+  S: 'boss_desk', U: 'sub_desk', D: 'door', V: 'car', g: 'garage',
 };
 
 export function parseMap(rows: readonly string[]): GridMap {
@@ -25,15 +25,30 @@ export function parseMap(rows: readonly string[]): GridMap {
   return { w, h: rows.length, tiles };
 }
 
-/** 바닥 외 모든 칸(벽, 시설, 가구, 문)은 통과 불가. 맵 밖도 통과 불가. */
+/** 걸어 다닐 수 있는 바닥 (일반 바닥 + 차고지 바닥) */
+export const isWalkable = (tile: TileName): boolean => tile === 'floor' || tile === 'garage';
+
+/** 바닥 외 모든 칸(벽, 시설, 가구, 문, 잠긴 자리)은 통과 불가. 맵 밖도 통과 불가. */
 export function isSolid(map: GridMap, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x >= map.w || y >= map.h) return true;
-  return map.tiles[y][x] !== 'floor';
+  return !isWalkable(map.tiles[y][x]);
 }
 
-/** 상호작용 가능한 타일 (벽 제외) */
+/** 상호작용 가능한 타일 (바닥, 벽, 잠긴 자리 제외) */
 export function isInteractable(tile: TileName): boolean {
-  return tile !== 'floor' && tile !== 'wall';
+  return !isWalkable(tile) && tile !== 'wall' && tile !== 'locked';
+}
+
+/** 직급에 따라 시설 수를 제한한다: 맵 읽는 순서(위 > 아래, 왼쪽 > 오른쪽)로 앞의 N개만 쓰고 나머지는 잠긴 자리가 된다. */
+export function applyUnlocks(map: GridMap, counts: { pc: number; build: number; car: number }): GridMap {
+  const left: Partial<Record<TileName, number>> = { pc: counts.pc, build: counts.build, car: counts.car };
+  const tiles = map.tiles.map((row) => row.map((t) => {
+    const n = left[t];
+    if (n === undefined) return t;
+    if (n > 0) { left[t] = n - 1; return t; }
+    return 'locked' as TileName;
+  }));
+  return { w: map.w, h: map.h, tiles };
 }
 
 export interface StepResult { pos: Vec; facing: Facing; moved: boolean }

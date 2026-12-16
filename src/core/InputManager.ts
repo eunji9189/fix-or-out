@@ -61,6 +61,11 @@ export class InputManager {
     return null;
   }
 
+  /** 다른 씬(이벤트 화면)에서 돌아왔을 때 쌓여 있던 입력을 모두 비운다 */
+  reset(): void {
+    this.held.clear(); this.order = []; this.buffered = null; this.action = false; this.pause = false;
+  }
+
   /** Space를 누르고 있는 중인가 (hold 방식 작업용) */
   isActionHeld(): boolean { return this.spaceKey.isDown; }
   consumeAction(): boolean { const a = this.action; this.action = false; return a; }

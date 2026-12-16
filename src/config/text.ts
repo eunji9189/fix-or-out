@@ -15,15 +15,16 @@ export const RESOURCE_KO: Record<ResourceKey, string> = {
 /** 상태 줄에 보이는 시설 이름 */
 export const TILE_KO: Record<TileName, string> = {
   floor: '바닥', wall: '벽', pc: '개발 PC', build: '빌드 보드', car: '시험 차량', inbox: '업무 지시함',
-  coffee: '커피 머신', boss_desk: '상사 자리', door: '문', sub_desk: '부하 자리',
+  coffee: '커피 머신', boss_desk: '상사 자리', door: '회의실 문', sub_desk: '부하 자리', garage: '차고지 바닥', locked: '잠긴 자리',
 };
 
 /** 맵 위 타일 라벨 (16px 칸에 들어가도록 2글자 이내) */
 export const TILE_SHORT_KO: Record<TileName, string> = {
   floor: '', wall: '', pc: 'PC', build: '빌드', car: '차량', inbox: '지시', coffee: '커피',
-  boss_desk: '상사', door: '문', sub_desk: '부하',
+  boss_desk: '상사', door: '회의', sub_desk: '부하', garage: '', locked: '잠김',
 };
 
 export const TASK_LABEL_KO: Record<string, string> = {
   doc: '문서', edu: '교육', feature: '기능개발', bugfix: '버그수정', logging: '로깅',
+  train: '모델학습', release: '릴리즈', hotfix: '긴급수정',
 };

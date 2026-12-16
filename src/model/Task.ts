@@ -1,3 +1,4 @@
+import type { Rank } from '../config/balance';
 export type StationKind = 'PC' | 'BUILD' | 'VEHICLE';
 export type StepKind = 'DOC' | 'CODE' | 'TRAIN' | 'VERIFY' | 'COMMIT' | 'EDU' | 'VIDEO_CALL' | 'FLASH' | 'VEHICLE_TEST' | 'LOGGING';
 export type TaskState = 'SPAWNED' | 'CARRIED' | 'AT_STATION' | 'IN_PROGRESS' | 'STEP_DONE' | 'COMPLETED' | 'ESCALATED' | 'TAKEN_OVER';
@@ -13,7 +14,11 @@ export type TaskState = 'SPAWNED' | 'CARRIED' | 'AT_STATION' | 'IN_PROGRESS' | '
 export type WorkMode = 'mash' | 'hold' | 'instant' | 'auto' | 'start';
 
 export interface StepDef { station: StationKind; mode: WorkMode; amount: number }
-export interface TaskType { id: string; label: string; steps: StepKind[]; value: number; dueMul: number; weight: number; minDay: number }
+export interface TaskType {
+  id: string; label: string; steps: StepKind[]; value: number; dueMul: number; weight: number; minDay: number;
+  /** 이 직급 이상에서만 나온다 (직급별 업무 해금, PLAN 8.1) */
+  minRank?: Rank;
+}
 
 export interface Task {
   id: number;
