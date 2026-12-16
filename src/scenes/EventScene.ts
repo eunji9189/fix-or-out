@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { EVENT_DEFS, type EventId } from '../config/events';
+import { EVENT_DEFS, GARAGE_QUESTIONS, type EventId } from '../config/events';
 import { GAME_WIDTH } from '../config/constants';
 import { RANK_KO } from '../config/text';
 import { PROMOTION } from '../config/balance';
@@ -7,7 +7,7 @@ import { gameState } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { RNG } from '../core/RNG';
 import {
-  RhythmGame, answerQuiz, applyReportResult, applyWeeklyResult, buildQuiz, commBonus, lateMinute, quizDone, quizMax,
+  DRIVE_BONUS_RATIO, DRIVE_CAR_Y, DRIVE_TOTAL, DriveGame, RhythmGame, answerQuiz, applyClientResult, applyExecResult, applyReportResult, applyWeeklyResult, buildQuiz, commBonus, lateMinute, quizDone, quizMax,
   quizPoints, quizRatio, type QuizState,
 } from '../systems/EventSystem';
 import { performanceScore, promotionScore, resolvePromotion } from '../systems/ProgressionSystem';
@@ -20,11 +20,13 @@ export interface EventSceneData {
   /** true: 근무 화면 위에 띄웠다가 돌아간다 / false: 단독 화면(진급 심사) */
   overlay: boolean;
   clockMin?: number; // 게임 시각 (회의 지각 판정)
+  /** 고객사 회의 장소: room=회의실 상담 / garage=차고지 차량 시연(주행 + 질의) */
+  venue?: 'room' | 'garage';
   docDone?: boolean; // 오늘 문서 업무를 끝냈는가 (보고 보너스)
   onDone: (r: EventDone) => void;
 }
 
-type Phase = 'intro' | 'summary' | 'rhythmReady' | 'rhythm' | 'quiz' | 'result';
+type Phase = 'intro' | 'summary' | 'rhythmReady' | 'rhythm' | 'driveReady' | 'drive' | 'quiz' | 'result';
 const NAV_MS = 120;
 
 /**
@@ -40,6 +42,9 @@ export class EventScene extends Phaser.Scene {
   private choice = 0;
   private lastNav = 0;
   private rhythm: RhythmGame | null = null;
+  private drive: DriveGame | null = null;
+  private driveLast = 0;
+  private driveBonus = false;
   private flash: { text: string; color: string; until: number } | null = null;
   private perf = 0;
   private presentation = 0;
@@ -52,11 +57,13 @@ export class EventScene extends Phaser.Scene {
 
   create(): void {
     const d = this.data0;
-    this.phase = 'intro'; this.choice = 0; this.rhythm = null; this.flash = null; this.finished = false;
+    this.phase = 'intro'; this.choice = 0; this.rhythm = null; this.drive = null; this.driveBonus = false; this.flash = null; this.finished = false;
     const bonus = commBonus(gameState) + (d.id === 'REPORT' && d.docDone ? 1 : 0);
     const def = EVENT_DEFS[d.id];
     const count = d.id === 'PROMOTION' ? 3 + Math.floor(this.rankStep() / 2) : def.count;
-    this.quiz = buildQuiz(d.id, new RNG(), bonus, Math.min(count, def.pool.length));
+    const garage = d.id === 'CLIENT' && d.venue === 'garage';
+    const pool = garage ? [...GARAGE_QUESTIONS, ...def.pool.slice(0, 2)] : def.pool;
+    this.quiz = buildQuiz(d.id, new RNG(), bonus, Math.min(count, pool.length), pool);
     this.input2 = new InputManager(this);
     this.scr = new ScreenCanvas(this, 'scr_event');
     this.draw(0);
@@ -73,7 +80,8 @@ export class EventScene extends Phaser.Scene {
 
     switch (this.phase) {
       case 'intro':
-        if (action) { this.phase = this.data0.id === 'PROMOTION' ? 'summary' : 'quiz'; if (this.phase === 'summary') this.perf = performanceScore(gameState.history); }
+        if (action && this.data0.id === 'CLIENT' && this.data0.venue === 'garage') this.phase = 'driveReady';
+        else if (action) { this.phase = this.data0.id === 'PROMOTION' ? 'summary' : 'quiz'; if (this.phase === 'summary') this.perf = performanceScore(gameState.history); }
         break;
       case 'summary':
         if (action) this.phase = 'rhythmReady';
@@ -81,6 +89,21 @@ export class EventScene extends Phaser.Scene {
       case 'rhythmReady':
         if (action) { this.rhythm = new RhythmGame(new RNG(), time); this.phase = 'rhythm'; }
         break;
+      case 'driveReady':
+        if (action) { this.drive = new DriveGame(new RNG()); this.driveLast = time; this.phase = 'drive'; }
+        break;
+      case 'drive': {
+        const g = this.drive!;
+        if (dir === 'left') g.move(-1); else if (dir === 'right') g.move(1);
+        g.update(Math.min(time - this.driveLast, 100));
+        this.driveLast = time;
+        if (g.done) {
+          this.driveBonus = g.ratio >= DRIVE_BONUS_RATIO;
+          if (this.driveBonus) this.quiz.bonus += 1;
+          this.phase = 'quiz'; this.choice = 0;
+        }
+        break;
+      }
       case 'rhythm': {
         const r = this.rhythm!;
         if (dir === 'up' || dir === 'down' || dir === 'left' || dir === 'right') {
@@ -114,7 +137,12 @@ export class EventScene extends Phaser.Scene {
   private settle(_time: number): void {
     const d = this.data0;
     if (d.id === 'WEEKLY') this.result = applyWeeklyResult(gameState, this.quiz, d.clockMin ?? 0);
+    else if (d.id === 'CLIENT') this.result = applyClientResult(gameState, this.quiz, d.clockMin ?? 0);
+    else if (d.id === 'EXEC') this.result = applyExecResult(gameState, this.quiz, d.clockMin ?? 0);
     else if (d.id === 'REPORT') this.result = applyReportResult(gameState, this.quiz);
+    if (d.id === 'CLIENT' && d.venue === 'garage' && this.drive) {
+      this.result = { ...this.result, lines: [`시연 주행: 장애물 ${this.drive.passed}/${this.drive.total} 회피${this.driveBonus ? ' (답변 보너스 +1)' : ''}`, ...this.result.lines] };
+    }
     else {
       const quizScore = Math.min(100, Math.round(quizRatio(this.quiz) * 100 * (1 + equipEffects(gameState).promoScore)));
       const score = promotionScore(this.perf, this.presentation, quizScore);
@@ -132,6 +160,7 @@ export class EventScene extends Phaser.Scene {
     this.finished = true;
     this.data0.onDone({ id: this.data0.id, success: this.result.success, lines: this.result.lines });
     if (this.data0.overlay) { this.scene.stop(); this.scene.resume('Office'); }
+    else if (gameState.rank === 'DIVISION_HEAD') this.scene.start('End', { kind: 'ending' }); // 본부장 진급 = 엔딩
     else this.scene.start('Prep'); // 진급 심사는 끝나면 출근 준비 화면으로
   }
 
@@ -146,8 +175,9 @@ export class EventScene extends Phaser.Scene {
     switch (this.phase) {
       case 'intro':
         def.intro.forEach((l, i) => c.text(l, 16, 50 + i * 20, '#e5e7eb'));
+        if (this.data0.id === 'CLIENT') c.text(this.data0.venue === 'garage' ? '(차고지: 시연 차량을 보여 주며 이야기합니다)' : '(회의실: 자리에 앉아 협의합니다)', 16, 130, '#a5f3fc', 9);
         if (this.data0.id === 'REPORT' && this.data0.docDone) c.text('(오늘 보고서 문서를 미리 끝내 둬서 답변이 한결 수월합니다)', 16, 110, '#86efac', 9);
-        if (this.data0.id === 'WEEKLY' && (this.data0.clockMin ?? 0) > lateMinute(gameState)) c.text('(지각입니다: 보상이 줄고 상사 신뢰가 떨어집니다)', 16, 110, '#fb923c', 9);
+        if (['WEEKLY', 'CLIENT', 'EXEC'].includes(this.data0.id) && (this.data0.clockMin ?? 0) > lateMinute(gameState)) c.text('(지각입니다: 보상이 줄고 상사 신뢰가 떨어집니다)', 16, 110, '#fb923c', 9);
         c.textRight('Space: 계속', GAME_WIDTH - 8, 252, '#facc15', 9);
         break;
       case 'summary': {
@@ -164,6 +194,28 @@ export class EventScene extends Phaser.Scene {
         c.text('총 8번, 틀리거나 늦으면 점수가 깎입니다.', 16, 88, '#e5e7eb');
         c.textRight('Space: 발표 시작', GAME_WIDTH - 8, 252, '#facc15', 9);
         break;
+      case 'driveReady':
+        c.text('차량 시연 주행', 16, 40, '#93c5fd');
+        c.text('좌/우 방향키로 차선을 바꿔 장애물을 피하세요.', 16, 70, '#e5e7eb');
+        c.text(`장애물 ${DRIVE_TOTAL}개 중 ${Math.round(DRIVE_BONUS_RATIO * 100)}% 이상 피하면 질의 답변에 보너스가 붙습니다.`, 16, 88, '#e5e7eb');
+        c.textRight('Space: 주행 시작', GAME_WIDTH - 8, 252, '#facc15', 9);
+        break;
+      case 'drive': {
+        const g = this.drive!;
+        const RX = 150, RW = 180, RY = 36, RH = 206, LW = RW / 3;
+        c.rect(RX, RY, RW, RH, '#374151');
+        const off = Math.floor((time / 6) % 20);
+        for (let i = 1; i < 3; i++) for (let y = RY - 20 + off; y < RY + RH; y += 20) if (y >= RY && y + 10 <= RY + RH) c.rect(RX + i * LW - 1, y, 2, 10, '#e5e7eb');
+        for (const o of g.obstacles) {
+          const y = RY + Math.round(o.y * RH);
+          if (y >= RY && y + 20 <= RY + RH) c.rect(RX + o.lane * LW + 14, y, 32, 20, o.resolved ? '#7c2d12' : '#f97316');
+        }
+        const carY = RY + Math.round(DRIVE_CAR_Y * RH);
+        c.rect(RX + g.lane * LW + 17, carY - 10, 26, 34, gameState.gender === 'F' ? '#f472b6' : '#3b82f6').rect(RX + g.lane * LW + 21, carY - 4, 18, 8, '#bfdbfe');
+        c.text(`회피 ${g.passed}   충돌 ${g.hits}`, 16, 40, '#e5e7eb');
+        c.textRight(`${Math.min(g.spawned, g.total)}/${g.total}`, GAME_WIDTH - 16, 40, '#9ca3af');
+        break;
+      }
       case 'rhythm': {
         const r = this.rhythm!;
         c.text('2단계: 발표', 16, 40, '#93c5fd');

@@ -42,6 +42,15 @@ export const MEETING_DAY_OFFSET = 3; // day % 5 === 3
 export const MEETING_START_MIN = 10 * 60;
 export const MEETING_LATE_MIN = 11 * 60; // 이후 입장하면 지각
 export const meetingDay = (day: number): boolean => day % MEETING_EVERY === MEETING_DAY_OFFSET;
+export type DoorEvent = 'WEEKLY' | 'CLIENT' | 'EXEC';
+/** 위쪽 회의실 문에서 오늘 열리는 이벤트 (하루 최대 1개): 주간회의(3일째) / 고객사 회의(1일째, 책임~) / 경영진 회의(5일째, 실장~) */
+export function doorEvent(day: number, rankIdx: number): DoorEvent | null {
+  if (meetingDay(day)) return 'WEEKLY';
+  if (day % MEETING_EVERY === 1 && rankIdx >= 2) return 'CLIENT';
+  if (day % MEETING_EVERY === 0 && rankIdx >= 5) return 'EXEC';
+  return null;
+}
+export const DOOR_EVENT_KO: Record<DoorEvent, string> = { WEEKLY: '팀 주간회의', CLIENT: '고객사 회의', EXEC: '경영진 회의' };
 
 // ---- 퇴근 후 활동 (PLAN 13장) ----
 export type ActivityId = 'study' | 'game' | 'exercise' | 'hobby' | 'rest' | 'party' | 'overtime';

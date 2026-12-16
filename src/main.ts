@@ -4,7 +4,10 @@ import { computeZoom } from './core/scale';
 import { AfterWorkScene } from './scenes/AfterWorkScene';
 import { BootScene } from './scenes/BootScene';
 import { EventScene } from './scenes/EventScene';
+import { CreateScene } from './scenes/CreateScene';
+import { EndScene } from './scenes/EndScene';
 import { HireScene } from './scenes/HireScene';
+import { TitleScene } from './scenes/TitleScene';
 import { WardrobeScene } from './scenes/WardrobeScene';
 import { DayResultScene } from './scenes/DayResultScene';
 import { OfficeScene } from './scenes/OfficeScene';
@@ -25,7 +28,7 @@ function start(): void {
       zoom: computeZoom(window.innerWidth, window.innerHeight),
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, HireScene, WardrobeScene],
+    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, HireScene, WardrobeScene, TitleScene, EndScene, CreateScene],
   });
 
   window.addEventListener('resize', () => {

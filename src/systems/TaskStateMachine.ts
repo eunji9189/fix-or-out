@@ -3,13 +3,13 @@ import {
 } from '../config/balance';
 import { START_STAMINA, STAMINA_DRAIN_HOLD, STAMINA_DRAIN_MASH, STAMINA_EMPTY_SPEED } from '../config/growth';
 import { SUB_STEP_MIN } from '../config/subordinates';
-import { STEP_DEFS, STEP_RESOURCE, taskTypeById } from '../config/tasks';
+import { STEP_DEFS, STEP_RESOURCE, TYPE_BATCH, TYPE_KEYS, taskTypeById } from '../config/tasks';
 import type { ResourceKey, Resources } from '../model/Player';
 import type { Station, StepDef, StepKind, Task, TaskType } from '../model/Task';
 
 export type ActionCode =
   | 'TOOK' | 'PLACED' | 'STARTED' | 'WORKED' | 'PICKED' | 'COMPLETED'
-  | 'DELEGATED' | 'SUB_CANT' | 'WRONG_STATION' | 'NO_RESOURCE' | 'STATION_BUSY' | 'HANDS_FULL' | 'INBOX_EMPTY' | 'WORKING' | 'NOTHING';
+  | 'WRONG_KEY' | 'DELEGATED' | 'SUB_CANT' | 'WRONG_STATION' | 'NO_RESOURCE' | 'STATION_BUSY' | 'HANDS_FULL' | 'INBOX_EMPTY' | 'WORKING' | 'NOTHING';
 export interface ActionResult { code: ActionCode; task?: Task; need?: ResourceKey }
 export interface WorldEvent { type: 'STEP_DONE' | 'ESCALATED' | 'TAKEN_OVER'; task: Task }
 export type DueZone = 'green' | 'yellow' | 'red';
@@ -25,6 +25,8 @@ export class TaskWorld {
   stats = { completed: 0, taken: 0, score: 0, penalty: 0, delegated: 0 };
   /** 부하별로 오늘 처리한 단계 수 (퇴근 때 숙련도 XP로 반영) */
   subWork: Record<number, number> = {};
+  /** 난수 (테스트에서 고정 가능) */
+  rand: () => number = Math.random;
   /** 정시 판정 유예(분): 스마트워치 효과 */
   timeGrace = 0;
   /** 수동 작업 체력 소모 배율: 안경 효과 */
@@ -76,7 +78,7 @@ export class TaskWorld {
     const task: Task = {
       id: this.nextId++, typeId: type.id, label: type.label, steps: [...type.steps], stepIndex: 0,
       value: type.value, createdAt: this.now, dueAt: this.now + Math.round(baseDue * type.dueMul),
-      state: 'SPAWNED', quality: 1, progress: 0, stationId: null, stepDoneAt: null, score: 0, escalated: false,
+      state: 'SPAWNED', quality: 1, progress: 0, stationId: null, stepDoneAt: null, score: 0, escalated: false, typeKey: null, typeSeq: [], typeIdx: 0,
     };
     this.tasks.push(task);
     return task;
@@ -103,14 +105,34 @@ export class TaskWorld {
     }
     switch (t.state) {
       case 'AT_STATION': return this.startWork(t);
-      case 'IN_PROGRESS': {
-        const d = this.stepDef(t);
-        if (d.mode === 'mash') { t.progress += this.effort(); this.drain(STAMINA_DRAIN_MASH); return this.checkStepDone(t, s) ?? { code: 'WORKED', task: t }; }
-        return { code: 'WORKING', task: t };
-      }
+      case 'IN_PROGRESS': return { code: 'WORKING', task: t }; // 코딩은 키 입력(typeKey), 문서/검증은 홀드, 나머지는 자동
       case 'STEP_DONE': return this.pickUp(t, s);
       default: return { code: 'NOTHING' };
     }
+  }
+
+  /** 코딩 단계: 화면에 나온 키를 눌렀다. 맞으면 진행, 틀리면 체력만 조금 닳는다. */
+  typeKey(s: Station, key: string): ActionResult | null {
+    const t = this.taskAt(s);
+    if (!t || t.state !== 'IN_PROGRESS' || this.stepDef(t).mode !== 'mash' || !t.typeKey) return null;
+    const eff = this.effort();
+    this.drain(STAMINA_DRAIN_MASH);
+    if (key.toUpperCase() !== t.typeKey) return { code: 'WRONG_KEY', task: t };
+    t.progress += eff;
+    t.typeIdx += 1;
+    if (t.typeIdx >= t.typeSeq.length) this.newBatch(t);
+    else t.typeKey = t.typeSeq[t.typeIdx];
+    return this.checkStepDone(t, s) ?? { code: 'WORKED', task: t };
+  }
+  /** 키 4개를 한 번에 정해 보여 준다 (연속으로 같은 키는 피함) */
+  private newBatch(t: Task): void {
+    const seq: string[] = [];
+    for (let i = 0; i < TYPE_BATCH; i++) {
+      let k = seq[i - 1] ?? null;
+      while (k === (seq[i - 1] ?? null)) k = TYPE_KEYS[Math.floor(this.rand() * TYPE_KEYS.length)];
+      seq.push(k!);
+    }
+    t.typeSeq = seq; t.typeIdx = 0; t.typeKey = seq[0];
   }
 
   /** Space 홀드 중 매 프레임 호출 (hold 방식 단계만 반응) */
@@ -176,12 +198,7 @@ export class TaskWorld {
   private startWork(t: Task): ActionResult {
     t.state = 'IN_PROGRESS';
     const d = this.stepDef(t);
-    if (d.mode === 'mash') {
-      t.progress = this.effort();
-      this.drain(STAMINA_DRAIN_MASH);
-      const s = this.stations.find((x) => x.id === t.stationId)!;
-      return this.checkStepDone(t, s) ?? { code: 'STARTED', task: t };
-    }
+    if (d.mode === 'mash') this.newBatch(t); // 코딩 시작: 첫 키가 정해진다
     return { code: 'STARTED', task: t };
   }
 
@@ -195,7 +212,7 @@ export class TaskWorld {
       if (this.isLastStep(t)) this.stats.delegated += 1;
     }
     if (this.isLastStep(t)) { this.complete(t, s); return { code: 'COMPLETED', task: t }; }
-    t.state = 'STEP_DONE'; t.stepDoneAt = this.now; t.progress = 0;
+    t.state = 'STEP_DONE'; t.stepDoneAt = this.now; t.progress = 0; t.typeKey = null; t.typeSeq = []; t.typeIdx = 0;
     return { code: 'WORKED', task: t };
   }
 
@@ -215,9 +232,23 @@ export class TaskWorld {
     const r = Math.max(0, Math.min(1, (t.dueAt - this.now + this.timeGrace) / (t.dueAt - t.createdAt)));
     const mult = r > DUE_YELLOW ? TIME_MULT.early : r >= DUE_RED ? TIME_MULT.normal : TIME_MULT.late;
     t.score = Math.round(t.value * t.quality * mult);
-    t.state = 'COMPLETED';
+    t.state = 'COMPLETED'; t.typeKey = null; t.typeSeq = []; t.typeIdx = 0;
     s.taskId = null; t.stationId = null;
     this.stats.completed += 1; this.stats.score += t.score;
+  }
+
+  /** 개발용: 아직 끝나지 않은 모든 업무를 곧바로 완료 처리한다 (정시 배수 x1.2 가정) */
+  devCompleteAll(): number {
+    let n = 0;
+    for (const t of [...this.active]) {
+      const s = this.stations.find((x) => x.id === t.stationId);
+      if (s) s.taskId = null;
+      if (this.carried === t) this.carried = null;
+      t.stationId = null; t.typeKey = null; t.state = 'COMPLETED'; t.stepIndex = t.steps.length - 1;
+      t.score = Math.round(t.value * t.quality * TIME_MULT.early);
+      this.stats.completed += 1; this.stats.score += t.score; n += 1;
+    }
+    return n;
   }
 
   /** 퇴근: 상사가 오던 중인 업무는 모두 상사가 처리한 것으로 확정 (PLAN 5장) */

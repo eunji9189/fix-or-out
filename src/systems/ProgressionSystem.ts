@@ -1,10 +1,10 @@
 /** 성장 시스템 (M5): 스킬, 진급 판정, 하루 정산 반영, 월급. 화면과 무관한 순수 로직. */
 import {
-  DAYS_PER_MONTH, GRADE_BONUS, PROMOTION, SALARY, nextRank, yearOf, type Grade, type Rank,
+  DAYS_PER_MONTH, GRADE_BONUS, PROMOTION, SALARY, nextRank, rankIndex, yearOf, type Grade, type Rank,
 } from '../config/balance';
 import {
   BURNOUT_STRESS, BURNOUT_TARGET_MUL, EDU_XP, SKILL_LEVEL_XP, SKILL_MAX_LEVEL, SKILL_SPEED_PER_LEVEL, STEP_SKILL,
-  STRESS_PER_TAKEN, XP_PER_VALUE, meetingDay,
+  STRESS_PER_TAKEN, XP_PER_VALUE, doorEvent,
 } from '../config/growth';
 import { applyDayResult, type GameState } from '../core/GameState';
 import { SKILL_KEYS, type Resources, type SkillKey, type Skills } from '../model/Player';
@@ -85,11 +85,23 @@ export function promotionStatus(s: GameState): PromotionStatus {
   if (req.edu) checks.push({ label: `교육 업무 ${req.edu}개 이수`, ok: s.eduDone >= req.edu, cur: `${Math.min(s.eduDone, req.edu)}/${req.edu}` });
   if (req.reports) checks.push({ label: `상사 보고 ${req.reports}회 성공`, ok: s.reportSuccess >= req.reports, cur: `${Math.min(s.reportSuccess, req.reports)}/${req.reports}` });
   if (req.subs) checks.push({ label: `부하직원 ${req.subs}명`, ok: s.subs.length >= req.subs, cur: `${s.subs.length}/${req.subs}` });
+  if (req.kpi) checks.push({ label: `팀 KPI A 이상 ${req.kpi}개월 연속`, ok: kpiMonths(s.history, req.kpi), cur: '-' });
+  if (req.execs) checks.push({ label: `경영진 회의 ${req.execs}회 성공`, ok: s.execSuccess >= req.execs, cur: `${Math.min(s.execSuccess, req.execs)}/${req.execs}` });
+  if (req.clients) checks.push({ label: `고객사 회의 ${req.clients}회 성공`, ok: s.clientSuccess >= req.clients, cur: `${Math.min(s.clientSuccess, req.clients)}/${req.clients}` });
   if (req.blocked) checks.push({ label: req.blocked, ok: false, cur: '-' });
   if (s.promotionCooldown > 0) checks.push({ label: '심사 재도전 대기', ok: false, cur: `${s.promotionCooldown}일` });
   return { next, checks, ready: checks.every((c) => c.ok) };
 }
 
+/** 팀 KPI: 최근 n개월(5일 단위)의 월평균 등급 점수가 모두 A(90) 이상인가. 기록이 모자라면 false. */
+export function kpiMonths(history: readonly DailyResult[], n: number): boolean {
+  if (history.length < n * DAYS_PER_MONTH) return false;
+  for (let m = 0; m < n; m++) {
+    const chunk = history.slice(history.length - (m + 1) * DAYS_PER_MONTH, history.length - m * DAYS_PER_MONTH);
+    if (chunk.reduce((a, r) => a + GRADE_POINTS[r.grade], 0) / chunk.length < GRADE_POINTS.A) return false;
+  }
+  return true;
+}
 export const GRADE_POINTS: Record<Grade, number> = { S: 100, A: 90, B: 75, C: 55, D: 30 };
 /** 심사 1단계 "실적 요약": 최근 n일 고과 등급 평균 점수 (0~100) */
 export function performanceScore(history: readonly DailyResult[], n = 5): number {
@@ -117,9 +129,9 @@ export function resolvePromotion(s: GameState, score: number): { passed: boolean
 export const isBurnout = (s: GameState): boolean => s.stress >= BURNOUT_STRESS;
 export const targetMulFor = (s: GameState): number => (isBurnout(s) ? BURNOUT_TARGET_MUL : 1);
 
-/** 퇴근 직전: 일정에 있던 회의에 오지 않았다면 불참 처리 (평판 -1, 상사 신뢰 -3). 평가 전에 호출한다. */
+/** 퇴근 직전: 오늘 일정(주간회의/고객사/경영진)에 있던 회의에 오지 않았다면 불참 처리 (평판 -1, 상사 신뢰 -3). 평가 전에 호출한다. */
 export function closeDayEvents(s: GameState): { missedMeeting: boolean } {
-  const missed = meetingDay(s.day) && s.today.meeting === 'none';
+  const missed = doorEvent(s.day, rankIndex(s.rank)) !== null && s.today.meeting === 'none';
   if (missed) {
     s.reputation = clampRep(s.reputation - 1);
     s.today.eventRep -= 1;

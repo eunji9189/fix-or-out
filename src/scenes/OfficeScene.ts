@@ -6,7 +6,7 @@ import { SUB_TYPE_KO } from '../config/subordinates';
 import { CHAR_H, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config/constants';
 import type { EventId } from '../config/events';
 import {
-  COFFEE_LUNCH_MULT, COFFEE_STAMINA, LUNCH_END_MIN, LUNCH_START_MIN, MEETING_START_MIN, MOVE_BUFF_MUL, meetingDay,
+  COFFEE_LUNCH_MULT, COFFEE_STAMINA, LUNCH_END_MIN, LUNCH_START_MIN, MEETING_START_MIN, MOVE_BUFF_MUL, DOOR_EVENT_KO, doorEvent,
 } from '../config/growth';
 import { GARAGE_TOP, OFFICE_MAP, OFFICE_START } from '../config/maps/office';
 import { RANK_KO, RESOURCE_KO, TILE_KO } from '../config/text';
@@ -18,7 +18,7 @@ import { RNG } from '../core/RNG';
 import type { Station, StationKind, Task } from '../model/Task';
 import { BOSS_STEP_MS, BossAI } from '../systems/BossAI';
 import { evaluateDay } from '../systems/EvaluationSystem';
-import { applyUnlocks, interactTarget, parseMap, step, type Vec } from '../systems/Grid';
+import { DELTA, applyUnlocks, interactTarget, parseMap, step, type Vec } from '../systems/Grid';
 import { amountMulFor, closeDayEvents, settleDay, targetMulFor } from '../systems/ProgressionSystem';
 import { dueBonusFor, lowMorale, praise, subInfo, toFor } from '../systems/SubordinateSystem';
 import { equipEffects } from '../systems/WardrobeSystem';
@@ -31,13 +31,17 @@ import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
 
 const STEP_MS = 100; // 한 칸 이동 시간 (운동 효과가 있으면 5% 빨라진다)
 const BOSS_HOME: Vec = { x: 25, y: 3 }; // 상사 책상(25,2) 바로 아래
+const CLIENT_POS: Vec = { x: 14, y: 3 }; // 찾아온 고객이 서 있는 곳 (회의실 문 앞)
+const CLIENT_ITEMS = ['회의실에서 상담하기', '차고지에서 차량 시연하기', '잠시 후에 하기'] as const;
 const STATION_TILES: Partial<Record<string, StationKind>> = { pc: 'PC', build: 'BUILD', car: 'VEHICLE' };
-const PAUSE_ITEMS = ['계속하기', '퇴근하기'] as const;
+const DEV = import.meta.env.DEV;
+const PAUSE_ITEMS = DEV ? ['계속하기', '퇴근하기', '[개발용] 모든 업무 완료하고 퇴근'] : ['계속하기', '퇴근하기'];
 
 /** 근무 화면: 이동(M1) + 업무 루프(M2) + 하루 루프(M3: 상사 AI, 일시정지, 퇴근) + 성장(M5: 체력/커피, 회의/보고 이벤트, 직급별 시설) */
 export class OfficeScene extends Phaser.Scene {
   private map = parseMap(OFFICE_MAP);
   private vit!: LabelText;
+  private hint!: LabelText;
   private pendingToast: string | null = null;
   private meetingAnnounced = false;
   private doorGlow!: Phaser.GameObjects.Graphics;
@@ -55,6 +59,13 @@ export class OfficeScene extends Phaser.Scene {
   private outfit!: Phaser.GameObjects.Graphics; // 코스튬 색 띠 (플레이스홀더)
   private subG!: Phaser.GameObjects.Graphics; // 부하 사기 막대
   private pauseScr!: ScreenCanvas;
+  private clientSprite!: Phaser.GameObjects.Sprite;
+  private clientScr!: ScreenCanvas;
+  private keyScr!: ScreenCanvas;
+  private keySig = '';
+  private clientHere = false;
+  private choosing = false;
+  private choiceRow = 0;
   private toastUntil = 0;
   private pos: Vec = { ...OFFICE_START };
   private facing: Facing = 'down';
@@ -77,6 +88,7 @@ export class OfficeScene extends Phaser.Scene {
   create(): void {
     // 씬이 재시작되어도 깨끗한 하루가 시작되도록 모든 상태를 초기화한다
     this.pos = { ...OFFICE_START }; this.facing = 'down'; this.moving = false; this.walkToggle = 0;
+    this.clientHere = false; this.choosing = false; this.choiceRow = 0;
     this.paused = false; this.pauseRow = 0; this.ending = false; this.toastUntil = 0;
     this.clock = new GameClock();
     this.pendingToast = null; this.meetingAnnounced = false;
@@ -125,10 +137,12 @@ export class OfficeScene extends Phaser.Scene {
 
     this.doorGlow = this.add.graphics().setDepth(400);
     this.highlight = this.add.graphics().setDepth(500);
-    this.sprite = this.add.sprite(0, 0, SPRITES.playerM.key, charFrame('down', 0)).setOrigin(0, 0);
+    this.sprite = this.add.sprite(0, 0, (gameState.gender === 'F' ? SPRITES.playerF : SPRITES.playerM).key, charFrame('down', 0)).setOrigin(0, 0);
     this.sprite.setPosition(this.pos.x * TILE_SIZE, this.pos.y * TILE_SIZE - (CHAR_H - TILE_SIZE)).setDepth(this.pos.y);
     this.bossSprite = this.add.sprite(BOSS_HOME.x * TILE_SIZE, BOSS_HOME.y * TILE_SIZE - (CHAR_H - TILE_SIZE), SPRITES.boss.key, charFrame('down', 0))
       .setOrigin(0, 0).setDepth(BOSS_HOME.y);
+    this.clientSprite = this.add.sprite(CLIENT_POS.x * TILE_SIZE, CLIENT_POS.y * TILE_SIZE - (CHAR_H - TILE_SIZE), SPRITES.client.key, charFrame('up', 0))
+      .setOrigin(0).setDepth(CLIENT_POS.y).setVisible(false);
     this.bubbles = new TaskBubbles(this);
     this.outfit = this.add.graphics();
     this.subG = this.add.graphics().setDepth(590);
@@ -141,12 +155,17 @@ export class OfficeScene extends Phaser.Scene {
     this.hudLeft = new LabelText(this, 'lbl_hudl', 200, 2, 2);
     this.hud = new LabelText(this, 'lbl_hud', 250, GAME_WIDTH - 2, 2, '#ffffff', true);
     this.vit = new LabelText(this, 'lbl_vit', 170, GAME_WIDTH - 2, bottomY - 18, '#ffffff', true);
-    for (const l of [this.status, this.toast, this.hud, this.hudLeft, this.res, this.vit]) l.image.setDepth(1000);
+    this.hint = new LabelText(this, 'lbl_hint', 300, 2, bottomY - 36, '#67e8f9');
+    for (const l of [this.status, this.toast, this.hud, this.hudLeft, this.res, this.vit, this.hint]) l.image.setDepth(1000);
     const onResume = (): void => this.input2.reset(); // 이벤트 화면에서 돌아오면 쌓인 입력을 비운다
     this.events.on(Phaser.Scenes.Events.RESUME, onResume);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.RESUME, onResume));
     this.pauseScr = new ScreenCanvas(this, 'scr_pause');
     this.pauseScr.image.setDepth(2000).setVisible(false);
+    this.clientScr = new ScreenCanvas(this, 'scr_client');
+    this.clientScr.image.setDepth(2000).setVisible(false);
+    this.keyScr = new ScreenCanvas(this, 'scr_keys');
+    this.keyScr.image.setDepth(1500).setVisible(false);
 
     this.refreshHud();
     this.exposeDebug();
@@ -154,6 +173,7 @@ export class OfficeScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     if (this.paused) { this.updatePause(time); return; }
+    if (this.choosing) { this.updateChoice(time); return; }
     const dtSec = Math.min(delta, 100) / 1000;
     if (this.pendingToast) { this.showToast(this.pendingToast, time, 4000); this.pendingToast = null; }
     if (this.toastUntil && time > this.toastUntil) { this.toast.set(''); this.toastUntil = 0; }
@@ -165,7 +185,10 @@ export class OfficeScene extends Phaser.Scene {
       this.spawner.update(this.world, gameState.day);
       if (!this.meetingAnnounced && this.meetingPending() && this.clock.minutes >= MEETING_START_MIN) {
         this.meetingAnnounced = true;
-        this.showToast('팀 주간회의 시간입니다! 위쪽 회의실 문으로 가세요', time, 3500);
+        if (this.todayDoor() === 'CLIENT') {
+          this.clientHere = true; this.clientSprite.setVisible(true);
+          this.showToast('고객사 담당자가 찾아왔습니다! 가까이 가서 말을 걸어 보세요', time, 3500);
+        } else this.showToast(`${DOOR_EVENT_KO[this.todayDoor()!]} 시간입니다! 위쪽 회의실 문으로 가세요`, time, 3500);
       }
     } else if (!this.ending) {
       this.ending = true;
@@ -189,6 +212,7 @@ export class OfficeScene extends Phaser.Scene {
       const dir = this.input2.pollMove(time);
       if (dir) this.tryStep(dir);
     }
+    for (let k = this.input2.consumeKey(); k; k = this.input2.consumeKey()) this.typeAtStation(k, time);
     if (this.input2.consumeAction() && !this.moving) this.interact(time);
     if (this.input2.isActionHeld() && !this.moving) this.holdWork(dtSec, time);
 
@@ -205,26 +229,36 @@ export class OfficeScene extends Phaser.Scene {
     const dir = this.input2.pollMove(time);
     if (dir && (dir === 'up' || dir === 'down') && time - this.lastNav >= 120) {
       this.lastNav = time;
-      this.pauseRow = (this.pauseRow + 1) % PAUSE_ITEMS.length;
+      this.pauseRow = (this.pauseRow + (dir === 'down' ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length;
       this.drawPause();
     }
     if (this.input2.consumePause()) { this.closePause(); return; }
     if (this.input2.consumeAction()) {
       if (this.pauseRow === 0) this.closePause();
-      else { this.closePause(); this.endDay(); }
+      else if (this.pauseRow === 1) { this.closePause(); this.endDay(); }
+      else { this.closePause(); this.devFinishDay(); }
     }
   }
 
   private drawPause(): void {
     const c = this.pauseScr.clear('rgba(0,0,0,0.6)');
-    c.rect(140, 80, 200, 100, '#1b2a41').rect(140, 80, 200, 2, '#facc15');
+    c.rect(110, 80, 260, 100, '#1b2a41').rect(110, 80, 260, 2, '#facc15');
     c.textCenter('일시정지', 92, '#facc15', 14);
     PAUSE_ITEMS.forEach((it, i) => {
       const sel = i === this.pauseRow;
-      c.textCenter(`${sel ? '> ' : '   '}${it}`, 120 + i * 20, sel ? '#ffffff' : '#94a3b8');
+      c.textCenter(`${sel ? '> ' : '   '}${it}`, 116 + i * 18, sel ? '#ffffff' : '#94a3b8');
     });
     c.textCenter('ESC: 돌아가기    Space: 확인', 160, '#64748b', 9);
     c.refresh();
+  }
+
+  /** 개발용: 모든 업무를 끝낸 것으로 하고 S등급이 되도록 점수를 채워 퇴근한다 (진급/엔딩까지 빨리 돌려 보기) */
+  private devFinishDay(): void {
+    this.world.devCompleteAll();
+    const need = Math.ceil(RANK_BALANCE[gameState.rank].dailyTarget * targetMulFor(gameState) * 1.35);
+    gameState.today.bonus += Math.max(0, need - this.world.dayScore - gameState.today.bonus);
+    if (this.meetingPending()) gameState.today.meeting = 'ontime';
+    this.endDay();
   }
 
   /** 퇴근: 상사가 오던 업무는 확정 처리 → 일정 불참 처리 → 고과 계산 → 진행 상태 반영 → 정산 화면 */
@@ -263,7 +297,7 @@ export class OfficeScene extends Phaser.Scene {
 
   // ---- 이동 ----
   private tryStep(dir: Facing): void {
-    const r = step(this.map, this.pos, dir, (x, y) => x === this.boss.pos.x && y === this.boss.pos.y);
+    const r = step(this.map, this.pos, dir, (x, y) => (x === this.boss.pos.x && y === this.boss.pos.y) || (this.clientHere && x === CLIENT_POS.x && y === CLIENT_POS.y));
     this.facing = r.facing;
     if (!r.moved) { this.sprite.setFrame(charFrame(this.facing, 0)); return; }
     this.pos = r.pos;
@@ -289,20 +323,78 @@ export class OfficeScene extends Phaser.Scene {
     return t && (STATION_TILES[t.tile] || t.tile === 'sub_desk') ? this.world.stationAt(t.x, t.y) : undefined;
   }
 
-  private meetingPending(): boolean { return meetingDay(gameState.day) && gameState.today.meeting === 'none'; }
+  private todayDoor() { return doorEvent(gameState.day, rankIndex(gameState.rank)); }
+  private meetingPending(): boolean { return this.todayDoor() !== null && gameState.today.meeting === 'none'; }
 
-  private launchEvent(id: EventId): void {
+  private launchEvent(id: EventId, venue?: 'room' | 'garage'): void {
     this.input2.reset();
     const data: EventSceneData = {
-      id, overlay: true, clockMin: this.clock.minutes,
+      id, venue, overlay: true, clockMin: this.clock.minutes,
       docDone: this.world.tasks.some((t) => t.typeId === 'doc' && t.state === 'COMPLETED'),
-      onDone: (r: EventDone) => { this.pendingToast = r.lines.join(' / '); },
+      onDone: (r: EventDone) => {
+        this.pendingToast = r.lines.join(' / ');
+        if (r.id === 'CLIENT') { this.clientHere = false; this.clientSprite.setVisible(false); } // 상담이 끝나면 고객은 돌아간다
+      },
     };
     this.scene.pause();
     this.scene.launch('Event', data);
   }
 
+  private facingClient(): boolean {
+    const d = DELTA[this.facing];
+    return this.clientHere && this.pos.x + d.x === CLIENT_POS.x && this.pos.y + d.y === CLIENT_POS.y;
+  }
+
+  /** 찾아온 고객에게 말을 걸면 상담 장소를 고른다 */
+  private updateChoice(time: number): void {
+    const dir = this.input2.pollMove(time);
+    if ((dir === 'up' || dir === 'down') && time - this.lastNav >= 120) {
+      this.lastNav = time;
+      this.choiceRow = (this.choiceRow + (dir === 'down' ? 1 : CLIENT_ITEMS.length - 1)) % CLIENT_ITEMS.length;
+      this.drawChoice();
+    }
+    const close = (): void => { this.choosing = false; this.clientScr.image.setVisible(false); this.input2.reset(); };
+    if (this.input2.consumePause()) { close(); return; }
+    if (this.input2.consumeAction()) {
+      const row = this.choiceRow;
+      close();
+      if (row === 0) this.launchEvent('CLIENT', 'room');
+      else if (row === 1) this.launchEvent('CLIENT', 'garage');
+    }
+  }
+
+  /** 코딩 중 팝업: 키 4개를 한 번에 보여 주고 순서대로 누른다 */
+  private drawKeyPopup(t: { typeSeq: string[]; typeIdx: number } | undefined): void {
+    if (!t) { if (this.keySig) { this.keySig = ''; this.keyScr.image.setVisible(false); } return; }
+    const sig = `${t.typeSeq.join('')}${t.typeIdx}`;
+    if (sig === this.keySig) return;
+    this.keySig = sig;
+    const n = t.typeSeq.length, bw = 28, gap = 6, W = n * bw + (n - 1) * gap + 24, x0 = Math.floor((GAME_WIDTH - W) / 2), y0 = 60;
+    const c = this.keyScr.clear();
+    c.rect(x0, y0, W, 62, '#0f172a').rect(x0, y0, W, 2, '#67e8f9');
+    c.textCenter('코딩 중! 순서대로 누르세요', y0 + 8, '#67e8f9', 9);
+    t.typeSeq.forEach((k, i) => {
+      const bx = x0 + 12 + i * (bw + gap), by = y0 + 26;
+      const done = i < t.typeIdx, cur = i === t.typeIdx;
+      c.rect(bx, by, bw, 26, cur ? '#facc15' : done ? '#14532d' : '#334155');
+      c.textCenter(k, by + 6, cur ? '#0f172a' : done ? '#4ade80' : '#e2e8f0', 14, bx + bw / 2);
+    });
+    c.refresh();
+    this.keyScr.image.setVisible(true);
+  }
+
+  private drawChoice(): void {
+    const c = this.clientScr.clear('rgba(0,0,0,0.6)');
+    c.rect(90, 70, 300, 120, '#1b2a41').rect(90, 70, 300, 2, '#a855f7');
+    c.textCenter('고객: 안녕하세요, 신제품 건으로 찾아왔습니다.', 82, '#e9d5ff', 9);
+    c.textCenter('어디서 이야기를 나눌까요?', 96, '#e5e7eb', 9);
+    CLIENT_ITEMS.forEach((it, i) => c.textCenter(`${i === this.choiceRow ? '> ' : '   '}${it}`, 120 + i * 18, i === this.choiceRow ? '#ffffff' : '#94a3b8'));
+    c.textCenter('Space: 선택     Esc: 닫기', 176, '#64748b', 9);
+    c.refresh();
+  }
+
   private interact(time: number): void {
+    if (this.facingClient()) { this.choosing = true; this.choiceRow = 0; this.drawChoice(); this.clientScr.image.setVisible(true); return; }
     const t = interactTarget(this.map, this.pos, this.facing);
     if (!t) return;
     if (t.tile === 'inbox') { this.report(this.world.pressInbox(), time); return; }
@@ -312,7 +404,8 @@ export class OfficeScene extends Phaser.Scene {
     if (t.tile === 'sub_desk') { this.showToast('빈 자리입니다 (출근 준비 화면에서 채용)', time); return; }
     if (t.tile === 'coffee') { this.drinkCoffee(time); return; }
     if (t.tile === 'door') {
-      if (this.meetingPending()) this.launchEvent('WEEKLY');
+      if (this.todayDoor() === 'CLIENT') this.showToast(this.clientHere ? '고객이 기다리고 있습니다. 고객에게 말을 걸어 주세요' : '아직 고객이 도착하지 않았습니다', time);
+      else if (this.meetingPending()) this.launchEvent(this.todayDoor()!);
       else this.showToast(gameState.today.meeting !== 'none' ? '오늘 회의는 이미 끝났습니다' : '오늘은 회의 일정이 없습니다', time);
       return;
     }
@@ -349,6 +442,14 @@ export class OfficeScene extends Phaser.Scene {
     this.showToast(`커피 한 잔! 체력 +${gain}${lunch ? ' (점심시간 보너스)' : ''}`, time);
   }
 
+  /** 코딩 단계: 화면에 나온 랜덤 키를 눌렀다 */
+  private typeAtStation(key: string, time: number): void {
+    const st = this.targetStation();
+    if (!st) return;
+    const r = this.world.typeKey(st, key);
+    if (r) this.report(r, time);
+  }
+
   private holdWork(dtSec: number, time: number): void {
     const st = this.targetStation();
     if (!st) return;
@@ -363,7 +464,7 @@ export class OfficeScene extends Phaser.Scene {
       DELEGATED: `${label} 위임`, SUB_CANT: '이 부하는 이 단계를 처리할 수 없습니다',
       COMPLETED: `${label} 완료! +${r.task?.score ?? 0}`, WRONG_STATION: '이 단계에 맞는 장소가 아닙니다', STATION_BUSY: '이미 사용 중입니다',
       HANDS_FULL: '이미 업무를 들고 있습니다', INBOX_EMPTY: '지시함이 비었습니다', WORKING: '진행 중입니다',
-      NO_RESOURCE: `${r.need ? RESOURCE_KO[r.need] : '리소스'} 부족`,
+      WRONG_KEY: '틀렸어요! 화면에 나온 키를 누르세요', NO_RESOURCE: `${r.need ? RESOURCE_KO[r.need] : '리소스'} 부족`,
     };
     const m = MSG[r.code];
     if (m) this.showToast(m, time);
@@ -403,11 +504,15 @@ export class OfficeScene extends Phaser.Scene {
       this.highlight.lineStyle(1, 0xfacc15, 1);
       this.highlight.strokeRect(t.x * TILE_SIZE + 0.5, t.y * TILE_SIZE + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
     }
-    this.status.set(`대상: ${t ? this.targetName(t.tile, t.x, t.y) : '-'}  ESC: 정지`);
+    this.status.set(`대상: ${this.facingClient() ? '찾아온 고객' : t ? this.targetName(t.tile, t.x, t.y) : '-'}  ESC: 정지`);
     const r = this.world.resources;
     this.res.set(`보드 ${r.board}   예약권 ${r.vehicle}   GPU ${r.gpu}`);
     const v = this.world.vitals;
     this.vit.set(`체력 ${Math.round(v.stamina)}/${v.max}   스트레스 ${gameState.stress}`);
+    const ts = this.targetStation();
+    const tt = ts ? this.world.taskAt(ts) : undefined;
+    this.hint.set(tt?.state === 'IN_PROGRESS' && tt.typeKey ? '' : tt?.state === 'IN_PROGRESS' && this.world.stepDef(tt).mode === 'hold' ? 'Space를 꾹 누르세요' : '');
+    this.drawKeyPopup(tt?.state === 'IN_PROGRESS' && tt.typeKey ? tt : undefined);
     this.drawDoorGlow();
     const s = this.world.stats;
     this.hudLeft.set(`${gameState.day}일차 ${RANK_KO[gameState.rank]}  평판 ${Math.round(gameState.reputation)}`);
@@ -456,7 +561,7 @@ export class OfficeScene extends Phaser.Scene {
   private drawDoorGlow(): void {
     const g = this.doorGlow;
     g.clear();
-    if (!this.meetingPending() || this.clock.minutes < MEETING_START_MIN) return;
+    if (!this.meetingPending() || this.todayDoor() === 'CLIENT' || this.clock.minutes < MEETING_START_MIN) return;
     const on = Math.floor(this.time.now / (this.clock.minutes > lateMinute(gameState) ? 150 : 350)) % 2 === 0;
     if (!on) return;
     g.lineStyle(2, 0xfacc15, 1);
@@ -477,7 +582,9 @@ export class OfficeScene extends Phaser.Scene {
       spawn: (typeId: string, due = 180) => this.world.spawnById(typeId, due),
       stop: () => { this.spawner = new TaskSpawner(new RNG(), { ...RANK_BALANCE[gameState.rank], maxConcurrent: 0 }, 1e9); },
       endDay: () => this.endDay(),
-      launchEvent: (id: EventId) => this.launchEvent(id),
+      tp: (x: number, y: number, facing: Facing) => { this.pos = { x, y }; this.facing = facing; },
+      launchEvent: (id: EventId, venue?: 'room' | 'garage') => this.launchEvent(id, venue),
+      devFinish: () => this.devFinishDay(),
       coffee: () => this.drinkCoffee(performance.now()),
       talkToBoss: () => this.talkToBoss(performance.now()),
     };

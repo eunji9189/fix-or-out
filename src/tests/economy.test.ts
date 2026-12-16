@@ -16,7 +16,7 @@ import { buyBlockedReason, buyItem, equipEffects, equipItem, isEquipped, toggleE
 import { evaluateDay } from '../systems/EvaluationSystem';
 import { RNG } from '../core/RNG';
 
-const senior = (): GameState => { const s = newGameState(); s.rank = 'SENIOR'; s.day = 61; s.teamBudget = 10_000_000; return s; };
+const senior = (): GameState => { const s = newGameState(); s.rank = 'SENIOR'; s.day = 8; s.teamBudget = 10_000_000; return s; };
 const lead = (): GameState => { const s = newGameState(); s.rank = 'TEAM_LEAD'; s.day = 300; s.teamBudget = 20_000_000; s.money = 10_000_000; return s; };
 const principal = (): GameState => { const s = newGameState(); s.rank = 'PRINCIPAL'; s.day = 130; s.teamBudget = 10_000_000; s.money = 10_000_000; return s; };
 
@@ -58,10 +58,10 @@ describe('부하 채용: TO와 도입비', () => {
     expect(hireBlockedReason(s, 'INTERN')).toMatch(/부하직원이 없습니다/);
   });
   it('선임은 2년차부터 TO 1', () => {
-    const s = senior(); s.day = 30;
+    const s = senior(); s.day = 5;
     expect(toFor(s)).toBe(0);
     expect(hireBlockedReason(s, 'INTERN')).toMatch(/2년차/);
-    s.day = 61;
+    s.day = 8;
     expect(toFor(s)).toBe(1);
     expect(hireBlockedReason(s, 'INTERN')).toBeNull();
   });

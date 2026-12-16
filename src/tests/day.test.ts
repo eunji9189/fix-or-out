@@ -49,7 +49,7 @@ describe('TaskWorld 에스컬레이션/리소스', () => {
   it('에스컬레이션된 업무도 완료할 수 있고 정시배수 0.8이 적용된다', () => {
     const w = mkWorld(); const t = w.spawnById('doc', 10); w.pressInbox();
     w.tick(540 + 11); const s = w.stations[0];
-    w.pressStation(s); w.pressStation(s); w.hold(s, 3);
+    w.pressStation(s); w.pressStation(s); w.hold(s, 5);
     expect(t.state).toBe('COMPLETED'); expect(t.score).toBe(8); expect(w.stats.penalty).toBe(0);
   });
   it('finishDay: 에스컬레이션된 업무는 상사 처리, 그렇지 않은 업무는 미완료로 남는다', () => {

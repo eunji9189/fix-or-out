@@ -40,12 +40,18 @@ export const MIN_QUALITY = 0.6;
 export const START_REPUTATION = 50;
 export const START_BOSS_TRUST = 50;
 export const START_BUDGET = 300_000;
+/** 권고사직: 평판 10 미만이 5일 연속이면 경고, 15일 연속이면 Out (경고 후 10일) */
+export const LOW_REP = 10;
+export const WARN_DAYS = 5;
+export const OUT_DAYS = 15;
+/** 세이브/메모리에 남기는 일일 기록 수 */
+export const HISTORY_KEEP = 60;
 /** 전날 등급에 따른 팀 예산 지급 배수 (D는 지급 없음) */
 export const BUDGET_GRADE_MUL: Record<'S' | 'A' | 'B' | 'C' | 'D', number> = { S: 1.5, A: 1.2, B: 1, C: 0.6, D: 0 };
 /** 하루가 지날 때마다 들어오는 팀 예산의 기본 지급액 (직급별). 실제 지급액은 전날 등급 배수가 곱해진다 (M6, PLAN 14장). */
 export const TEAM_BUDGET_BASE: Record<Rank, number> = {
-  RESEARCHER: 120_000, SENIOR: 150_000, PRINCIPAL: 200_000, PART_LEAD: 280_000,
-  TEAM_LEAD: 380_000, DIRECTOR: 500_000, LAB_HEAD: 650_000, DIVISION_HEAD: 800_000,
+  RESEARCHER: 60_000, SENIOR: 75_000, PRINCIPAL: 100_000, PART_LEAD: 140_000,
+  TEAM_LEAD: 190_000, DIRECTOR: 250_000, LAB_HEAD: 325_000, DIVISION_HEAD: 400_000,
 };
 export const START_RESOURCES: Resources = { board: 3, vehicle: 4, gpu: 1, coffee: 2 };
 export const RESOURCE_PRICE: Resources = { board: 20_000, vehicle: 15_000, gpu: 50_000, coffee: 3_000 };
@@ -66,9 +72,9 @@ export const RANKS: readonly Rank[] = ['RESEARCHER', 'SENIOR', 'PRINCIPAL', 'PAR
 export const rankIndex = (r: Rank): number => RANKS.indexOf(r);
 export const nextRank = (r: Rank): Rank | null => RANKS[rankIndex(r) + 1] ?? null;
 
-/** 1개월 = 근무일 5일, 1년차 = 60일 (PLAN 5장) */
+/** 1개월 = 근무일 5일, 1년차 = 7일 (개발 편의로 압축, PLAN 5장은 60일) */
 export const DAYS_PER_MONTH = 5;
-export const DAYS_PER_YEAR = 60;
+export const DAYS_PER_YEAR = 7;
 export const yearOf = (day: number): number => Math.floor((day - 1) / DAYS_PER_YEAR) + 1;
 
 /** 진급 조건 (PLAN 10.3). blocked는 아직 구현되지 않은 이벤트가 필요한 조건이다. */
@@ -78,6 +84,9 @@ export interface PromotionReq {
   minYear: number; // 최소 연차
   edu?: number; // 교육 업무 누적 이수 수
   reports?: number; // 상사 보고 성공 누적 횟수
+  kpi?: number; // 팀 KPI: 최근 N개월 월평균 등급이 모두 A 이상
+  execs?: number; // 경영진 회의 성공 누적 횟수
+  clients?: number; // 고객사 회의 성공 누적 횟수 (대형 고객사 프로젝트 수주 대체)
   subs?: number; // 부하직원 수
   cutoff: number; // 심사 합격선
   cooldown: number; // 불합격 시 재도전 대기(일)
@@ -88,9 +97,9 @@ export const PROMOTION: Record<Rank, PromotionReq | null> = {
   SENIOR: { rep: 65, days: 4, minYear: 1, reports: 2, cutoff: 65, cooldown: 3 },
   PRINCIPAL: { rep: 70, days: 5, minYear: 2, subs: 1, cutoff: 70, cooldown: 4 },
   PART_LEAD: { rep: 75, days: 6, minYear: 3, subs: 3, reports: 3, cutoff: 75, cooldown: 5 },
-  TEAM_LEAD: { rep: 80, days: 7, minYear: 5, cutoff: 80, cooldown: 6, blocked: '추후 업데이트' },
-  DIRECTOR: { rep: 85, days: 8, minYear: 7, cutoff: 85, cooldown: 7, blocked: '추후 업데이트' },
-  LAB_HEAD: { rep: 90, days: 10, minYear: 10, cutoff: 90, cooldown: 10, blocked: '추후 업데이트' },
+  TEAM_LEAD: { rep: 80, days: 7, minYear: 5, kpi: 2, cutoff: 80, cooldown: 6 },
+  DIRECTOR: { rep: 85, days: 8, minYear: 7, execs: 3, cutoff: 85, cooldown: 7 },
+  LAB_HEAD: { rep: 90, days: 10, minYear: 10, clients: 5, cutoff: 90, cooldown: 10 },
   DIVISION_HEAD: null,
 };
 

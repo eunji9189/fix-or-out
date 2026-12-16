@@ -33,13 +33,19 @@ describe('TaskWorld 상태 머신', () => {
     expect(w.carried).not.toBeNull();
   });
   it('mash 단계: 올리기 → 연타 → 단계 완료 → 회수 → 마지막 단계 COMPLETED', () => {
-    const w = mk(); const t = w.spawnById('feature', 180); // CODE(mash 12) → COMMIT(instant)
+    const w = mk(); const t = w.spawnById('feature', 180); // CODE(키 입력 4) → COMMIT(instant)
     w.pressInbox();
     expect(w.pressStation(S(w, 'pc1')).code).toBe('PLACED');
     expect(t.state).toBe('AT_STATION');
-    expect(w.pressStation(S(w, 'pc1')).code).toBe('STARTED'); // 시작 + 1회 반영
+    expect(w.pressStation(S(w, 'pc1')).code).toBe('STARTED');
     expect(t.state).toBe('IN_PROGRESS');
-    for (let i = 0; i < 11; i++) w.pressStation(S(w, 'pc1'));
+    expect(t.typeKey).toMatch(/^[A-Z]$/);
+    expect(w.pressStation(S(w, 'pc1')).code).toBe('WORKING'); // Space 연타로는 코딩이 진행되지 않는다
+    expect(t.progress).toBe(0);
+    const wrong = t.typeKey === 'A' ? 'S' : 'A';
+    expect(w.typeKey(S(w, 'pc1'), wrong)?.code).toBe('WRONG_KEY');
+    expect(t.progress).toBe(0);
+    for (let i = 0; i < 4; i++) w.typeKey(S(w, 'pc1'), t.typeKey!.toLowerCase());
     expect(t.state).toBe('STEP_DONE');
     expect(w.pressStation(S(w, 'pc1')).code).toBe('PICKED');
     expect(t.stepIndex).toBe(1);
@@ -54,37 +60,37 @@ describe('TaskWorld 상태 머신', () => {
     const w = mk(); const t = w.spawnById('doc', 180); w.pressInbox(); w.pressStation(S(w, 'pc1')); w.pressStation(S(w, 'pc1'));
     expect(t.state).toBe('IN_PROGRESS');
     w.hold(S(w, 'pc1'), 1.0); expect(t.state).toBe('IN_PROGRESS');
-    expect(w.hold(S(w, 'pc1'), 1.6)?.code).toBe('COMPLETED');
+    expect(w.hold(S(w, 'pc1'), 3.1)?.code).toBe('COMPLETED');
     expect(t.state).toBe('COMPLETED');
   });
   it('auto 단계는 올리면 시계가 흐르며 자동 진행된다', () => {
     const w = mk(); const t = w.spawnById('edu', 180); w.pressInbox(); w.pressStation(S(w, 'pc1'));
     expect(t.state).toBe('IN_PROGRESS');
-    w.tick(540 + 24); expect(t.state).toBe('IN_PROGRESS');
-    w.tick(540 + 26); expect(t.state).toBe('COMPLETED');
+    w.tick(540 + 34); expect(t.state).toBe('IN_PROGRESS');
+    w.tick(540 + 36); expect(t.state).toBe('COMPLETED');
   });
   it('start 단계(차량)는 Space로 시작해야 자동 진행된다', () => {
     const w = mk(); const t = w.spawnById('logging', 180); w.pressInbox();
     expect(w.pressStation(S(w, 'v1')).code).toBe('PLACED');
     w.tick(540 + 100); expect(t.state).toBe('AT_STATION'); // 시작 전에는 안 흐름
     w.pressStation(S(w, 'v1'));
-    w.tick(540 + 100 + 26); expect(t.state).toBe('STEP_DONE');
+    w.tick(540 + 100 + 36); expect(t.state).toBe('STEP_DONE');
   });
   it('빌드를 늦게 회수하면 품질이 떨어진다 (유예 30분)', () => {
     const w = mk(); const t = w.spawnById('bugfix', 1000);
     t.stepIndex = 1; t.state = 'CARRIED'; w.carried = t; // FLASH 단계로 점프
-    w.pressStation(S(w, 'b1')); w.tick(540 + 30); expect(t.state).toBe('STEP_DONE');
-    w.tick(540 + 30 + 30); w.pressStation(S(w, 'b1'));
+    w.pressStation(S(w, 'b1')); w.tick(540 + 40); expect(t.state).toBe('STEP_DONE');
+    w.tick(540 + 40 + 30); w.pressStation(S(w, 'b1'));
     expect(t.quality).toBe(1); // 유예 내 회수
     const t2 = w.spawnById('bugfix', 1000); t2.stepIndex = 1; t2.state = 'CARRIED'; w.carried = t2;
-    w.pressStation(S(w, 'b1')); w.tick(w.now + 30); w.tick(w.now + 60);
+    w.pressStation(S(w, 'b1')); w.tick(w.now + 40); w.tick(w.now + 60);
     w.pressStation(S(w, 'b1'));
     expect(t2.quality).toBeCloseTo(1 - (60 - 30) * 0.005, 5); // 완료 후 60분 방치 - 유예 30분
   });
   it('품질 하한은 0.6', () => {
     const w = mk(); const t = w.spawnById('bugfix', 100000);
     t.stepIndex = 1; t.state = 'CARRIED'; w.carried = t;
-    w.pressStation(S(w, 'b1')); w.tick(w.now + 30); w.tick(w.now + 1000); w.pressStation(S(w, 'b1'));
+    w.pressStation(S(w, 'b1')); w.tick(w.now + 40); w.tick(w.now + 1000); w.pressStation(S(w, 'b1'));
     expect(t.quality).toBe(0.6);
   });
   it('due 초과 시 어느 상태든 TAKEN_OVER, 스테이션/손이 비고 감점된다', () => {
@@ -104,7 +110,7 @@ describe('TaskWorld 상태 머신', () => {
     expect(w.dueZone(t)).toBe('green');
     w.tick(540 + 60); expect(w.dueZone(t)).toBe('yellow');
     w.tick(540 + 85); expect(w.dueZone(t)).toBe('red');
-    w.pressInbox(); w.pressStation(S(w, 'pc1')); w.pressStation(S(w, 'pc1')); w.hold(S(w, 'pc1'), 3);
+    w.pressInbox(); w.pressStation(S(w, 'pc1')); w.pressStation(S(w, 'pc1')); w.hold(S(w, 'pc1'), 5);
     expect(t.score).toBe(Math.round(10 * 0.8));
   });
 });

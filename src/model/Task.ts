@@ -37,6 +37,11 @@ export interface Task {
   score: number;
   /** due 초과: 상사가 이 업무를 가지러 오는 중 (완료하면 막을 수 있다) */
   escalated: boolean;
+  /** 코딩 단계에서 지금 눌러야 하는 키 (A~Z) */
+  typeKey: string | null;
+  /** 코딩 단계: 한 번에 보여 주는 키 묶음(4개)과 지금 눌러야 할 위치 */
+  typeSeq: string[];
+  typeIdx: number;
 }
 
 /** 부하 책상(DESK)에 앉은 부하가 업무를 대신 처리하는 방식 (M6) */

@@ -38,10 +38,11 @@ export interface SpriteAsset {
   frameW: number;
   frameH: number;
 }
-export const SPRITES: Record<'playerM' | 'playerF' | 'boss' | 'sub', SpriteAsset> = {
+export const SPRITES: Record<'playerM' | 'playerF' | 'boss' | 'sub' | 'client', SpriteAsset> = {
   playerM: { key: 'player_m', src: null, color: 0x3b82f6, frameW: CHAR_W, frameH: CHAR_H }, // 남=파랑
   playerF: { key: 'player_f', src: null, color: 0xf472b6, frameW: CHAR_W, frameH: CHAR_H }, // 여=분홍
   boss: { key: 'npc_boss', src: null, color: 0xef4444, frameW: CHAR_W, frameH: CHAR_H }, // 상사=빨강
+  client: { key: 'npc_client', src: null, color: 0xa855f7, frameW: CHAR_W, frameH: CHAR_H }, // 고객=보라
   sub: { key: 'npc_sub', src: null, color: 0x22c55e, frameW: CHAR_W, frameH: CHAR_H }, // 부하=초록
 };
 

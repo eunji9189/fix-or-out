@@ -1,5 +1,6 @@
 /** 회의/보고/진급 심사 이벤트 로직 (PLAN 9장). 질의응답 퀴즈, 발표 리듬 미니게임, 결과 반영. */
 import type { Facing } from '../config/assets';
+import { TEAM_BUDGET_BASE } from '../config/balance';
 import { EVENT_DEFS, type EventId, type Question } from '../config/events';
 import { MEETING_LATE_MIN } from '../config/growth';
 import { equipEffects } from './WardrobeSystem';
@@ -18,8 +19,8 @@ function shuffle<T>(arr: readonly T[], rng: RNG): T[] {
 }
 
 /** 질문 풀에서 count개를 뽑고, 보기 순서를 섞는다 (정답이 항상 1번이 되지 않도록) */
-export function buildQuiz(id: EventId, rng: RNG, bonus = 0, count = EVENT_DEFS[id].count): QuizState {
-  const picked = shuffle(EVENT_DEFS[id].pool, rng).slice(0, count);
+export function buildQuiz(id: EventId, rng: RNG, bonus = 0, count = EVENT_DEFS[id].count, pool: readonly Question[] = EVENT_DEFS[id].pool): QuizState {
+  const picked = shuffle(pool, rng).slice(0, count);
   const questions = picked.map((q) => ({ ...q, choices: shuffle(q.choices, rng) as Question['choices'] }));
   return { questions, answers: [], bonus };
 }
@@ -40,6 +41,47 @@ export const quizRatio = (q: QuizState): number => quizPoints(q) / quizMax(q);
 
 /** 소통 스킬 보너스: 2레벨마다 +1점 */
 export const commBonus = (s: GameState): number => Math.floor(skillLevel(s.skillXp.comm) / 2);
+
+// ---- 차량 시연 주행 (고객사 회의 차고지 버전) ----
+export const DRIVE_LANES = 3;
+export const DRIVE_TOTAL = 10; // 장애물 수
+export const DRIVE_SPEED = 0.45; // 화면 높이 대비 초당 이동량
+export const DRIVE_SPAWN_MS = 1000;
+export const DRIVE_CAR_Y = 0.82; // 차량의 세로 위치 (0 위, 1 아래)
+export const DRIVE_BONUS_RATIO = 0.8; // 이 비율 이상 피하면 질의 답변 보너스 +1
+
+/** 3차선 장애물 피하기. 좌/우로 차선을 바꿔 장애물을 피한다. 시간은 외부에서 dt로 흘려 준다. */
+export class DriveGame {
+  lane = 1;
+  obstacles: { lane: number; y: number; resolved: boolean }[] = [];
+  hits = 0;
+  passed = 0;
+  spawned = 0;
+  private acc = DRIVE_SPAWN_MS; // 시작하자마자 첫 장애물이 나온다
+
+  constructor(private rng: RNG, readonly total = DRIVE_TOTAL) {}
+
+  get done(): boolean { return this.spawned >= this.total && this.obstacles.length === 0; }
+  get ratio(): number { return this.passed / this.total; }
+  move(dir: -1 | 1): void { this.lane = Math.max(0, Math.min(DRIVE_LANES - 1, this.lane + dir)); }
+
+  update(dtMs: number): void {
+    this.acc += dtMs;
+    if (this.spawned < this.total && this.acc >= DRIVE_SPAWN_MS) {
+      this.acc -= DRIVE_SPAWN_MS;
+      this.obstacles.push({ lane: Math.floor(this.rng.next() * DRIVE_LANES), y: 0, resolved: false });
+      this.spawned += 1;
+    }
+    for (const o of this.obstacles) {
+      o.y += (DRIVE_SPEED * dtMs) / 1000;
+      if (!o.resolved && o.y >= DRIVE_CAR_Y) {
+        o.resolved = true;
+        if (o.lane === this.lane) this.hits += 1; else this.passed += 1;
+      }
+    }
+    this.obstacles = this.obstacles.filter((o) => o.y < 1.1);
+  }
+}
 
 // ---- 발표 리듬 미니게임 (진급 심사 2단계) ----
 const ARROWS: readonly Facing[] = ['up', 'down', 'left', 'right'];
@@ -104,6 +146,47 @@ export function applyWeeklyResult(s: GameState, q: QuizState, clockMin: number):
   s.today.meeting = late ? 'late' : 'ontime';
   const lines = [success ? '회의를 무사히 마쳤습니다' : '회의에서 제대로 답하지 못했습니다', `평판 ${rep > 0 ? '+' : ''}${rep}`];
   if (late) { s.bossTrust = Math.max(0, s.bossTrust - 3); lines.push('지각: 상사 신뢰 -3'); }
+  return { success, ratio, lines };
+}
+
+/** 문 이벤트 공통: 지각 판정과 참석 기록 */
+function door(s: GameState, clockMin: number): boolean {
+  const late = clockMin > lateMinute(s);
+  s.today.meeting = late ? 'late' : 'ontime';
+  if (late) s.bossTrust = Math.max(0, s.bossTrust - 3);
+  return late;
+}
+const addRep = (s: GameState, n: number): void => { s.reputation = clampRep(s.reputation + n); s.today.eventRep += n; };
+
+export const CLIENT_BONUS_SCORE = 20;
+/** 고객사 회의 (PLAN 9장): 성공 평판 +4, 고과 +20 / 실패 평판 -2. 지각이면 보상 절반, 상사 신뢰 -3 */
+export function applyClientResult(s: GameState, q: QuizState, clockMin: number): EventOutcome {
+  const ratio = quizRatio(q);
+  const success = ratio + equipEffects(s).meetingPass >= 0.6;
+  const late = door(s, clockMin);
+  const lines: string[] = [];
+  if (success) {
+    const rep = late ? 2 : 4; const score = Math.round((late ? CLIENT_BONUS_SCORE / 2 : CLIENT_BONUS_SCORE) * (1 + equipEffects(s).reportScore));
+    addRep(s, rep); s.today.bonus += score; s.clientSuccess += 1;
+    lines.push('고객사와 합의를 이끌어 냈습니다', `평판 +${rep}, 오늘 고과 +${score}`);
+  } else { addRep(s, -2); lines.push('고객사의 신뢰를 얻지 못했습니다', '평판 -2'); }
+  if (late) lines.push('지각: 상사 신뢰 -3');
+  return { success, ratio, lines };
+}
+
+export const EXEC_BUDGET_MUL = 2;
+/** 경영진 회의 (PLAN 9장): 성공 팀 예산 +기본액 x2, 평판 +3 / 실패 평판 -1 */
+export function applyExecResult(s: GameState, q: QuizState, clockMin: number): EventOutcome {
+  const ratio = quizRatio(q);
+  const success = ratio + equipEffects(s).meetingPass >= 0.6;
+  const late = door(s, clockMin);
+  const lines: string[] = [];
+  if (success) {
+    const extra = TEAM_BUDGET_BASE[s.rank] * EXEC_BUDGET_MUL * (late ? 0.5 : 1);
+    s.teamBudget += extra; s.execSuccess += 1; addRep(s, late ? 1 : 3);
+    lines.push('조직 전체 관점의 결정을 인정받았습니다', `팀 예산 +${Math.round(extra).toLocaleString('en-US')}원, 평판 +${late ? 1 : 3}`);
+  } else { addRep(s, -1); lines.push('결정이 설득력이 부족했습니다', '평판 -1'); }
+  if (late) lines.push('지각: 상사 신뢰 -3');
   return { success, ratio, lines };
 }
 

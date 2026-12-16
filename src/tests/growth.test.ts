@@ -59,7 +59,7 @@ describe('스킬', () => {
     expect(mul('EDU')).toBe(1);
     const w = mkWorld(); w.amountMul = mul;
     const t = w.spawnById('feature', 1000);
-    expect(w.stepDef(t).amount).toBeCloseTo(12 * 0.92);
+    expect(w.stepDef(t).amount).toBeCloseTo(4 * 0.92);
   });
   it('완료한 업무의 가치에 비례해 업무가 쓰는 스킬에 XP가 쌓인다', () => {
     const w = mkWorld();
@@ -76,11 +76,12 @@ describe('체력', () => {
     const w = mkWorld(); w.vitals = { stamina: 1, max: 100 };
     const t = w.spawnById('feature', 5000); w.pressInbox();
     const pc = w.stations[0];
-    w.pressStation(pc); w.pressStation(pc); // 배치, 작업 시작(첫 연타 1회)
+    w.pressStation(pc); w.pressStation(pc); // 배치, 작업 시작
+    w.typeKey(pc, t.typeKey!);
     expect(t.progress).toBe(1); expect(w.vitals.stamina).toBeCloseTo(0.4);
-    w.pressStation(pc);
+    w.typeKey(pc, t.typeKey!);
     expect(t.progress).toBe(2); expect(w.vitals.stamina).toBe(0);
-    w.pressStation(pc);
+    w.typeKey(pc, t.typeKey!);
     expect(t.progress).toBe(2.5); // 체력 0: 절반 효율
   });
 });
@@ -130,7 +131,7 @@ describe('진급', () => {
     s.rank = 'TEAM_LEAD'; s.streakDays = 7; s.day = 400;
     expect(promotionStatus(s).ready).toBe(false); // 팀 KPI 등 추후 이벤트 필요
   });
-  it('연차: 60일마다 1년차씩', () => { expect([1, 60, 61, 121].map(yearOf)).toEqual([1, 1, 2, 3]); });
+  it('연차: 7일마다 1년차씩', () => { expect([1, 7, 8, 15].map(yearOf)).toEqual([1, 1, 2, 3]); });
   it('심사 점수 = 실적 40% + 발표 30% + 질의 30%, 합격선 이상이면 진급하고 연속일이 초기화된다', () => {
     expect(promotionScore(100, 50, 0)).toBe(55);
     const s = newGameState(); s.streakDays = 3;

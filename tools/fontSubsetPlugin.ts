@@ -51,6 +51,20 @@ function walk(dir: string, out: string[]): void {
   }
 }
 
+/** 플레이어가 이름에 쓸 수 있도록 KS X 1001 완성형 한글 2350자는 항상 포함한다 (크기 9/11/14) */
+function ksx1001(): number[] {
+  const dec = new TextDecoder('euc-kr');
+  const out: number[] = [];
+  for (let hi = 0xb0; hi <= 0xc8; hi++) {
+    for (let lo = 0xa1; lo <= 0xfe; lo++) {
+      const ch = dec.decode(new Uint8Array([hi, lo]));
+      if (ch.length === 1 && ch >= '\uac00' && ch <= '\ud7a3') out.push(ch.codePointAt(0)!);
+    }
+  }
+  return out;
+}
+const HANGUL_NAME_SIZES = new Set([9, 11, 14]);
+
 function usedChars(root: string): number[] {
   const files: string[] = [];
   walk(path.join(root, 'src'), files);
@@ -75,6 +89,7 @@ export function fontSubsetPlugin(): Plugin {
         const p = load(size, root);
         const glyphs: Record<number, Glyph> = {};
         for (const cp of chars) { const g = p.glyphs.get(cp); if (g) glyphs[cp] = g; }
+        if (HANGUL_NAME_SIZES.has(size)) for (const cp of ksx1001()) { const g = p.glyphs.get(cp); if (g) glyphs[cp] = g; }
         out[size] = { cap: p.cap, glyphs };
       }
       return `export default ${JSON.stringify(out)};`;

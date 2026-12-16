@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { PROMOTION, RESOURCE_PRICE, UNUSED_RESOURCES, rankIndex, yearOf } from '../config/balance';
-import { SKILL_KO, meetingDay } from '../config/growth';
+import { DOOR_EVENT_KO, SKILL_KO, doorEvent } from '../config/growth';
 import { GAME_WIDTH } from '../config/constants';
 import { RANK_KO, RESOURCE_KO } from '../config/text';
 import { InputManager } from '../core/InputManager';
 import { adjustCart, applyPurchase, cartTotal, emptyCart, gameState, type Cart } from '../core/GameState';
 import { money } from '../core/format';
 import { RESOURCE_KEYS, SKILL_KEYS, type ResourceKey } from '../model/Player';
+import { saveGame } from '../systems/SaveSystem';
 import { toFor } from '../systems/SubordinateSystem';
 import { isBurnout, promotionStatus, skillLevel } from '../systems/ProgressionSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
@@ -31,6 +32,7 @@ export class PrepScene extends Phaser.Scene {
   constructor() { super('Prep'); }
 
   create(): void {
+    saveGame(gameState); // 매일 출근 준비 화면에서 자동 저장
     this.cart = carryCart && cartTotal(carryCart) <= gameState.teamBudget ? carryCart : emptyCart(); // 채용으로 예산이 줄었으면 비운다
     carryCart = null;
     this.row = 0; this.btn = 0;
@@ -65,7 +67,7 @@ export class PrepScene extends Phaser.Scene {
     const c = this.scr.clear('#1b2a41');
     const total = cartTotal(this.cart);
     const promo = PROMOTION[s.rank];
-    c.text(`${s.day}일차  ${RANK_KO[s.rank]}`, 8, 6, '#facc15', 14);
+    c.text(`${s.day}일차  ${RANK_KO[s.rank]}  ${s.playerName}`, 8, 6, '#facc15', 14);
     c.textRight(`${yearOf(s.day)}년차   08:30 출근 준비`, GAME_WIDTH - 8, 8, '#9ca3af');
     c.text(`평판 ${Math.round(s.reputation)}/100    진급 연속일 ${s.streakDays}/${promo?.days ?? '-'}    상사 신뢰 ${s.bossTrust}`, 8, 28, '#e5e7eb');
     c.text(`팀 예산 ${money(s.teamBudget)}`, 8, 44, '#86efac');
@@ -106,7 +108,9 @@ export class PrepScene extends Phaser.Scene {
     // 가운데 아래: 오늘 일정
     c.text('오늘 일정', 140, 153, '#9ca3af', 9);
     const plans: string[] = [];
-    if (meetingDay(s.day)) plans.push('10:00 팀 주간회의 (위쪽 문)');
+    const de = doorEvent(s.day, rankIndex(s.rank));
+    if (de === 'CLIENT') plans.push('10:00 고객사 방문 (찾아온 고객에게 말 걸기)');
+    else if (de) plans.push(`10:00 ${DOOR_EVENT_KO[de]} (위쪽 문)`);
     if (rankIndex(s.rank) >= rankIndex('SENIOR')) plans.push('상사 보고 가능 (상사 자리)');
     if (plans.length === 0) plans.push('예정된 일정 없음');
     plans.forEach((p, i) => c.text(p, 140, 167 + i * 12, '#cbd5e1', 9));

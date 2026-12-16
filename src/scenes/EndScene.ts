@@ -1,0 +1,45 @@
+import Phaser from 'phaser';
+import { GAME_WIDTH } from '../config/constants';
+import { RANK_KO } from '../config/text';
+import { gameState } from '../core/GameState';
+import { InputManager } from '../core/InputManager';
+import { addRecord, clearSave, recordOf } from '../systems/SaveSystem';
+import { ScreenCanvas } from '../ui/ScreenCanvas';
+
+export interface EndSceneData { kind: 'out' | 'ending' }
+
+/** 권고사직(Out) 또는 본부장 엔딩: 회차 기록을 보여 주고 명예의 전당에 남긴 뒤 타이틀로 (이어하기 없음) */
+export class EndScene extends Phaser.Scene {
+  private kind: EndSceneData['kind'] = 'out';
+  private input2!: InputManager;
+
+  constructor() { super('End'); }
+  init(d: EndSceneData): void { this.kind = d.kind; }
+
+  create(): void {
+    const s = gameState;
+    addRecord(recordOf(s, this.kind === 'ending'));
+    clearSave();
+    this.input2 = new InputManager(this);
+    const c = new ScreenCanvas(this, 'scr_end').clear(this.kind === 'ending' ? '#1f3a2a' : '#2a1b1b');
+    if (this.kind === 'ending') {
+      c.textCenter('본부장 엔딩', 40, '#facc15', 14);
+      c.textCenter('연구원으로 입사해 본부장 자리까지 올랐습니다.', 74, '#e5e7eb');
+    } else {
+      c.textCenter('권고사직 (Out)', 40, '#f87171', 14);
+      c.textCenter('짐 상자를 들고 회사를 나섭니다...', 74, '#e5e7eb');
+    }
+    c.rect(120, 100, GAME_WIDTH - 240, 100, '#0f172a');
+    c.text(`${s.playerName}  최종 직급 ${RANK_KO[s.rank]}`, 140, 110);
+    c.text(`근속 일수  ${s.day}일`, 140, 128);
+    c.text(`최고 평판  ${Math.round(s.maxRep)}`, 140, 146);
+    c.text(`S등급 횟수  ${s.sCount}회`, 140, 164);
+    c.textCenter('Space: 타이틀로', 252, '#facc15', 9);
+    c.refresh();
+  }
+
+  update(): void {
+    this.input2.consumePause();
+    if (this.input2.consumeAction()) this.scene.start('Title');
+  }
+}

@@ -3,6 +3,7 @@ import {
 } from '../config/balance';
 import { NIGHT_RECOVERY, START_STAMINA, STRESS_NIGHT_RECOVERY, emptySkills } from '../config/growth';
 import { RESOURCE_KEYS, type ResourceKey, type Resources, type Skills } from '../model/Player';
+import { HISTORY_KEEP, LOW_REP } from '../config/balance';
 import type { Slot } from '../config/items';
 import { MORALE_DAILY_DROP } from '../config/subordinates';
 import type { Subordinate } from '../model/Subordinate';
@@ -17,6 +18,8 @@ export interface TodayFlags {
   eventRep: number; // 이벤트로 바뀐 평판
 }
 export const newToday = (): TodayFlags => ({ meeting: 'none', reportDone: false, bonus: 0, eventRep: 0 });
+
+export type Gender = 'M' | 'F';
 
 /** 하루가 바뀌어도 유지되는 진행 상태 (세이브는 M7에서 SaveManager로) */
 export interface GameState {
@@ -42,6 +45,14 @@ export interface GameState {
   nextSubId: number;
   owned: string[]; // 산 코스튬
   equipped: Partial<Record<Slot, string>>; // 착용 중 (세트는 상의/하의 두 칸에 같은 id)
+  gender: Gender;
+  playerName: string;
+  // ---- M7 ----
+  clientSuccess: number; // 고객사 회의 성공 누적
+  execSuccess: number; // 경영진 회의 성공 누적
+  lowRepDays: number; // 평판 10 미만으로 보낸 연속 일수 (권고사직 경고/Out)
+  sCount: number; // S등급 횟수 (회차 기록)
+  maxRep: number; // 최고 평판
   moveBuff: boolean; // 운동 효과: 이 날 이동 속도 +5%
   today: TodayFlags;
 }
@@ -51,7 +62,7 @@ export function newGameState(): GameState {
     day: 1, rank: 'RESEARCHER', reputation: START_REPUTATION, streakDays: 0, bossTrust: START_BOSS_TRUST,
     teamBudget: START_BUDGET, resources: { ...START_RESOURCES }, history: [],
     money: START_MONEY, skillXp: emptySkills(), stamina: START_STAMINA, maxStamina: START_STAMINA, stress: 0,
-    eduDone: 0, reportSuccess: 0, promotionCooldown: 0, subs: [], nextSubId: 1, owned: [], equipped: {}, moveBuff: false, today: newToday(),
+    eduDone: 0, reportSuccess: 0, promotionCooldown: 0, subs: [], nextSubId: 1, owned: [], equipped: {}, gender: 'M', playerName: '신입', clientSuccess: 0, execSuccess: 0, lowRepDays: 0, sCount: 0, maxRep: START_REPUTATION, moveBuff: false, today: newToday(),
   };
 }
 
@@ -61,6 +72,9 @@ export const resetGameState = (): void => { Object.assign(gameState, newGameStat
 /** 퇴근 정산 결과를 진행 상태에 반영 */
 export function applyDayResult(s: GameState, r: DailyResult, resourcesLeft: Resources): void {
   s.reputation = r.repAfter;
+  s.lowRepDays = r.repAfter < LOW_REP ? s.lowRepDays + 1 : 0;
+  if (r.grade === 'S') s.sCount += 1;
+  s.maxRep = Math.max(s.maxRep, r.repAfter);
   s.streakDays = r.streakAfter;
   s.bossTrust = Math.max(0, Math.min(100, s.bossTrust + r.trustDelta));
   s.resources = { ...resourcesLeft };
@@ -70,6 +84,7 @@ export function applyDayResult(s: GameState, r: DailyResult, resourcesLeft: Reso
 /** 정산 화면을 넘기고 퇴근 후 활동까지 끝나면 다음 날로: 일차 +1, 팀 예산 지급(전날 등급 반영), 하룻밤 회복, 부하 사기 */
 export function advanceDay(s: GameState): void {
   s.day += 1;
+  if (s.history.length > HISTORY_KEEP) s.history = s.history.slice(-HISTORY_KEEP);
   const last = s.history[s.history.length - 1];
   if (last) s.teamBudget += budgetPayout(last.rank, last.grade).amount;
   for (const u of s.subs) { u.praisedToday = false; if (u.type !== 'ai') u.morale = Math.max(0, u.morale - MORALE_DAILY_DROP); }

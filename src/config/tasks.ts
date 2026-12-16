@@ -2,18 +2,18 @@ import type { IconName } from './assets';
 import type { ResourceKey } from '../model/Player';
 import type { StepDef, StepKind, TaskType } from '../model/Task';
 
-/** amount 단위: mash=누른 횟수, hold=초, auto/start=게임 분 */
+/** 코딩(mash)은 랜덤 키 입력, 문서/검증(hold)은 Space 꾹 누르기. amount 단위: mash=맞게 누른 횟수, hold=초, auto/start=게임 분 */
 export const STEP_DEFS: Record<StepKind, StepDef> = {
-  DOC: { station: 'PC', mode: 'hold', amount: 2.5 },
-  CODE: { station: 'PC', mode: 'mash', amount: 12 },
-  TRAIN: { station: 'PC', mode: 'auto', amount: 40 },
-  VERIFY: { station: 'PC', mode: 'hold', amount: 2 }, // 이상값 찾기 미니게임 전 임시 방식
+  DOC: { station: 'PC', mode: 'hold', amount: 2 }, // Space를 꾹 누르기 (초)
+  CODE: { station: 'PC', mode: 'mash', amount: 4 }, // 화면에 나오는 랜덤 키를 맞게 누르기 (횟수)
+  TRAIN: { station: 'PC', mode: 'auto', amount: 55 },
+  VERIFY: { station: 'PC', mode: 'hold', amount: 3.5 }, // 이상값 찾기 미니게임 전 임시 방식
   COMMIT: { station: 'PC', mode: 'instant', amount: 0 },
-  EDU: { station: 'PC', mode: 'auto', amount: 25 },
+  EDU: { station: 'PC', mode: 'auto', amount: 35 },
   VIDEO_CALL: { station: 'PC', mode: 'auto', amount: 30 }, // 고정 시각 이벤트는 이후 마일스톤
-  FLASH: { station: 'BUILD', mode: 'auto', amount: 30 },
-  VEHICLE_TEST: { station: 'VEHICLE', mode: 'start', amount: 30 },
-  LOGGING: { station: 'VEHICLE', mode: 'start', amount: 25 },
+  FLASH: { station: 'BUILD', mode: 'auto', amount: 40 },
+  VEHICLE_TEST: { station: 'VEHICLE', mode: 'start', amount: 40 },
+  LOGGING: { station: 'VEHICLE', mode: 'start', amount: 35 },
 };
 
 export const STEP_ICON: Record<StepKind, IconName> = {
@@ -39,6 +39,11 @@ export const taskTypeById = (id: string): TaskType => {
   if (!t) throw new Error(`unknown task type ${id}`);
   return t;
 };
+
+/** 코딩 입력에 쓰는 키 (P는 일시정지라서 제외) */
+/** 코딩할 때 한 번에 보여 주는 키 개수 */
+export const TYPE_BATCH = 4;
+export const TYPE_KEYS = 'ASDFGHJKLQWERTYUIOZXCVBNM';
 
 /** 스테이션에 올릴 때 소모되는 리소스 */
 export const STEP_RESOURCE: Partial<Record<StepKind, ResourceKey>> = {

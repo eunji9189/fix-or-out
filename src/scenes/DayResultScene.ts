@@ -4,6 +4,9 @@ import { SKILL_KO } from '../config/growth';
 import { SKILL_KEYS } from '../model/Player';
 import { GAME_WIDTH } from '../config/constants';
 import { RANK_KO } from '../config/text';
+import { gameState } from '../core/GameState';
+import { promotionStatus } from '../systems/ProgressionSystem';
+import { daysToOut, isOut, isWarned } from '../systems/SaveSystem';
 import { InputManager } from '../core/InputManager';
 import { money, signed } from '../core/format';
 import type { DailyResult } from '../systems/EvaluationSystem';
@@ -29,7 +32,7 @@ export class DayResultScene extends Phaser.Scene {
 
   update(): void {
     if (this.input2.consumeAction()) {
-      this.scene.start('AfterWork');
+      this.scene.start(isOut(gameState) ? 'End' : 'AfterWork', { kind: 'out' });
     }
     this.input2.consumePause();
   }
@@ -58,7 +61,9 @@ export class DayResultScene extends Phaser.Scene {
     const ev = r.eventRep ? `  (회의 ${signed(r.eventRep)})` : '';
     c.text(`평판 ${Math.round(r.repBefore)} > ${Math.round(r.repAfter)} (${signed(Math.round(r.repDelta))})${ev}`, 8, 180, '#e5e7eb');
     const promo = r.streakNeeded === null ? '-' : `${r.streakAfter}/${r.streakNeeded}일 (평판 ${r.repNeeded} 이상)`;
-    c.text(`진급 연속일 ${promo}`, 8, 196, '#93c5fd');
+    const lack = promotionStatus(gameState).checks.slice(1).filter((k) => !k.ok);
+    if (r.streakNeeded !== null && lack.length > 0) c.text(`진급 연속일 ${promo}  부족: ${lack.map((k) => `${k.label}(${k.cur})`).join(', ')}`, 8, 196, '#fbbf24', 9);
+    else c.text(`진급 연속일 ${promo}`, 8, 196, '#93c5fd');
     c.text(`상사 신뢰 ${signed(r.trustDelta)}`, 8, 214, '#9ca3af', 9);
     const bg = r.settle?.budget;
     if (bg) {
@@ -72,6 +77,9 @@ export class DayResultScene extends Phaser.Scene {
       const pct = Math.round(st.salary.pct * 100);
       c.text(`월급날! +${money(st.salary.amount)} (성과급 ${signed(pct)}%)`, 8, 240, '#86efac', 9);
     }
+
+    if (isOut(gameState)) c.text('평판 부족이 이어져 권고사직이 결정되었습니다...', 8, 252, '#ef4444', 9);
+    else if (isWarned(gameState)) c.text(`권고사직 경고! 평판 10 미만, ${daysToOut(gameState)}일 안에 회복하지 못하면 Out`, 8, 252, '#ef4444', 9);
 
     // 성장: 오늘 얻은 스킬 XP와 레벨 업
     if (st) {
