@@ -1,7 +1,7 @@
 import type { Facing } from '../config/assets';
 import type { Task } from '../model/Task';
 import { DELTA, type GridMap, type Vec } from './Grid';
-import { adjacent, findPath, neighborsOf } from './Pathfinding';
+import { findPath, neighborsOf } from './Pathfinding';
 import type { TaskWorld } from './TaskStateMachine';
 
 export const BOSS_STEP_MS = 240; // 한 칸 이동 시간 (플레이어보다 느리다)
@@ -70,8 +70,10 @@ export class BossAI {
     if (this.state === 'WALKING' && this.target) {
       const loc = d.locate(this.target);
       if (!loc) return ev;
-      if (adjacent(this.pos, loc)) { this.state = 'WORKING'; this.workLeft = this.workMs; return ev; }
       const goals = neighborsOf(d.map, loc).filter((g) => !blocked(g.x, g.y));
+      if (goals.some((g) => g.x === this.pos.x && g.y === this.pos.y)) {
+        this.state = 'WORKING'; this.workLeft = this.workMs; return ev;
+      }
       this.moveAlong(findPath(d.map, this.pos, goals, blocked));
     } else if (this.state === 'RETURNING') {
       if (this.pos.x === this.home.x && this.pos.y === this.home.y) { this.state = 'AT_DESK'; return ev; }
