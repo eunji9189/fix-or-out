@@ -3,6 +3,9 @@
  * M8에서 도트 PNG가 준비되면 해당 항목의 `src`만 채우면 플레이스홀더 대신 로드된다.
  */
 import { CHAR_H, CHAR_W, ICON_SIZE, TILE_SIZE } from './constants';
+import { OFFICE_CELL_SIZE } from './maps/office';
+import officeBackground from '../assets/office/background.png';
+import officeFacilities from '../assets/office/facilities.png';
 
 export type Facing = 'down' | 'left' | 'right' | 'up';
 export const FACINGS: readonly Facing[] = ['down', 'left', 'right', 'up'];
@@ -29,6 +32,22 @@ export const TILESETS: Record<'office' | 'garage' | 'meeting', TilesetAsset> = {
   office: { key: 'tiles_office', src: null, tileW: TILE_SIZE, tileH: TILE_SIZE },
   garage: { key: 'tiles_garage', src: null, tileW: TILE_SIZE, tileH: TILE_SIZE },
   meeting: { key: 'tiles_meeting', src: null, tileW: TILE_SIZE, tileH: TILE_SIZE },
+};
+
+/** 근무 화면 배경과 시설 스프라이트 시트. 시설은 칸의 왼쪽 위를 기준으로 그린다. */
+export const OFFICE_ART = {
+  background: { key: 'office_background', src: officeBackground },
+  facilities: { key: 'office_facilities', src: officeFacilities, size: 2 * OFFICE_CELL_SIZE },
+  cars: [9, 10, 11],
+  lockedCar: 12,
+};
+export const OFFICE_FACILITY_FRAMES: Partial<Record<TileName, { open: number; locked?: number }>> = {
+  pc: { open: 0, locked: 1 },
+  build: { open: 2, locked: 3 },
+  sub_desk: { open: 4, locked: 5 },
+  boss_desk: { open: 6 },
+  inbox: { open: 7 },
+  coffee: { open: 8 },
 };
 
 // ---- 캐릭터 (4방향 x 걷기 3프레임) ----
@@ -67,6 +86,7 @@ export const iconIndex = (n: IconName): number => ICON_NAMES.indexOf(n);
 /** 로드할 외부 이미지(src가 있는 것)가 없으면 전부 플레이스홀더. */
 export const allAssetKeys = (): string[] => [
   ...Object.values(TILESETS).map((t) => t.key),
+  OFFICE_ART.background.key, OFFICE_ART.facilities.key,
   ...Object.values(SPRITES).map((s) => s.key),
   ICONS.key,
 ];

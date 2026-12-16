@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OFFICE_MAP } from '../config/maps/office';
+import { BOSS_HOME, OFFICE_MAP, OFFICE_START } from '../config/maps/office';
 import { RANK_BALANCE, START_BUDGET, TEAM_BUDGET_BASE } from '../config/balance';
 import { advanceDay, adjustCart, applyDayResult, applyPurchase, cartTotal, emptyCart, newGameState } from '../core/GameState';
 import type { Station } from '../model/Task';
@@ -68,42 +68,42 @@ describe('TaskWorld 에스컬레이션/리소스', () => {
 });
 
 describe('BossAI', () => {
-  const run = (boss: BossAI, w: TaskWorld, ms: number, player = { x: 14, y: 8 }, loc = (t: { state: string }) => (t.state === 'SPAWNED' ? INBOX : null)): ReturnType<BossAI['update']> => {
+  const run = (boss: BossAI, w: TaskWorld, ms: number, player = OFFICE_START, loc = (t: { state: string }) => (t.state === 'SPAWNED' ? INBOX : null)): ReturnType<BossAI['update']> => {
     const all: ReturnType<BossAI['update']> = [];
     for (let t = 0; t < ms; t += 40) all.push(...boss.update(40, { map, world: w, playerPos: player, locate: loc as never }));
     return all;
   };
   it('에스컬레이션이 없으면 자리에 있다', () => {
-    const w = mkWorld(); w.spawnById('doc', 1000); const boss = new BossAI({ x: 25, y: 3 });
-    run(boss, w, 2000); expect(boss.state).toBe('AT_DESK'); expect(boss.pos).toEqual({ x: 25, y: 3 });
+    const w = mkWorld(); w.spawnById('doc', 1000); const boss = new BossAI(BOSS_HOME);
+    run(boss, w, 2000); expect(boss.state).toBe('AT_DESK'); expect(boss.pos).toEqual(BOSS_HOME);
   });
   it('걸어와서 업무를 가져가고(TOOK) 자리로 돌아간다', () => {
     const w = mkWorld(); const t = w.spawnById('doc', 10); w.tick(540 + 11);
-    const boss = new BossAI({ x: 25, y: 3 }, 100, 300);
+    const boss = new BossAI(BOSS_HOME, 100, 300);
     const ev = run(boss, w, 8000);
     expect(ev.map((e) => e.type)).toEqual(['COMING', 'TOOK']);
     expect(t.state).toBe('TAKEN_OVER'); expect(w.stats.penalty).toBe(10);
-    expect(boss.state).toBe('AT_DESK'); expect(boss.pos).toEqual({ x: 25, y: 3 });
+    expect(boss.state).toBe('AT_DESK'); expect(boss.pos).toEqual(BOSS_HOME);
   });
   it('도착 전에 플레이어가 끝내면 CANCELED 후 되돌아간다 (마지막 기회)', () => {
     const w = mkWorld(); const t = w.spawnById('doc', 10); w.tick(540 + 11);
-    const boss = new BossAI({ x: 25, y: 3 }, 100, 300);
+    const boss = new BossAI(BOSS_HOME, 100, 300);
     const ev1 = run(boss, w, 1000); expect(boss.state).toBe('WALKING'); expect(ev1[0].type).toBe('COMING');
     t.state = 'COMPLETED'; // 플레이어가 완료
     const ev2 = run(boss, w, 8000);
     expect(ev2.map((e) => e.type)).toEqual(['CANCELED']);
-    expect(t.state).toBe('COMPLETED'); expect(boss.pos).toEqual({ x: 25, y: 3 }); expect(w.stats.penalty).toBe(0);
+    expect(t.state).toBe('COMPLETED'); expect(boss.pos).toEqual(BOSS_HOME); expect(w.stats.penalty).toBe(0);
   });
   it('여러 건은 오래된 것부터 차례로 처리한다', () => {
     const w = mkWorld(); const a = w.spawnById('doc', 10); const b = w.spawnById('edu', 10); w.tick(540 + 20);
-    const boss = new BossAI({ x: 25, y: 3 }, 100, 200);
+    const boss = new BossAI(BOSS_HOME, 100, 200);
     const ev = run(boss, w, 15000);
     expect(ev.filter((e) => e.type === 'TOOK').map((e) => e.task.id)).toEqual([a.id, b.id]);
   });
   it('플레이어가 들고 있는 업무는 플레이어 옆까지 쫓아온다', () => {
     const w = mkWorld(); const t = w.spawnById('doc', 10); w.pressInbox(); w.tick(540 + 11);
     const player = { x: 20, y: 5 };
-    const boss = new BossAI({ x: 25, y: 3 }, 100, 300);
+    const boss = new BossAI(BOSS_HOME, 100, 300);
     const ev = run(boss, w, 8000, player, (x) => (x.state === 'CARRIED' ? player : null));
     expect(ev.some((e) => e.type === 'TOOK')).toBe(true); expect(t.state).toBe('TAKEN_OVER');
   });

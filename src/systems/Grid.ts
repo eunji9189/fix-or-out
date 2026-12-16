@@ -1,7 +1,14 @@
 import { TILE_NAMES, type Facing, type TileName } from '../config/assets';
 
 export interface Vec { x: number; y: number }
-export interface GridMap { w: number; h: number; tiles: TileName[][] }
+export interface GridMap {
+  w: number;
+  h: number;
+  tiles: TileName[][];
+  vehicleAnchors: ReadonlyMap<number, Vec>;
+}
+
+export const VEHICLE_SIZE = 2;
 
 export const DELTA: Record<Facing, Vec> = {
   up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 },
@@ -22,7 +29,30 @@ export function parseMap(rows: readonly string[]): GridMap {
       return t;
     });
   });
-  return { w, h: rows.length, tiles };
+  const vehicleAnchors = new Map<number, Vec>();
+  const map = { w, h: rows.length, tiles, vehicleAnchors };
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (tiles[y][x] !== 'car') continue;
+      const anchor = { x, y };
+      for (let dy = 0; dy < VEHICLE_SIZE; dy++) {
+        for (let dx = 0; dx < VEHICLE_SIZE; dx++) {
+          const cell = tiles[y + dy]?.[x + dx];
+          if (cell !== (dx === 0 && dy === 0 ? 'car' : 'garage') || vehicleAnchorAt(map, x + dx, y + dy)) {
+            throw new Error(`vehicle at ${x},${y} needs a clear ${VEHICLE_SIZE}x${VEHICLE_SIZE} garage space`);
+          }
+          vehicleAnchors.set((y + dy) * w + x + dx, anchor);
+        }
+      }
+    }
+  }
+  return map;
+}
+
+/** 차량이 차지한 어느 칸에서나 같은 시설 위치를 반환한다. */
+export function vehicleAnchorAt(map: GridMap, x: number, y: number): Vec | undefined {
+  if (x < 0 || x >= map.w || y < 0 || y >= map.h) return undefined;
+  return map.vehicleAnchors.get(y * map.w + x);
 }
 
 /** 걸어 다닐 수 있는 바닥 (일반 바닥 + 차고지 바닥) */
@@ -31,7 +61,7 @@ export const isWalkable = (tile: TileName): boolean => tile === 'floor' || tile 
 /** 바닥 외 모든 칸(벽, 시설, 가구, 문, 잠긴 자리)은 통과 불가. 맵 밖도 통과 불가. */
 export function isSolid(map: GridMap, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x >= map.w || y >= map.h) return true;
-  return !isWalkable(map.tiles[y][x]);
+  return !!vehicleAnchorAt(map, x, y) || !isWalkable(map.tiles[y][x]);
 }
 
 /** 상호작용 가능한 타일 (바닥, 벽, 잠긴 자리 제외) */
@@ -49,7 +79,7 @@ export function applyUnlocks(map: GridMap, counts: { pc: number; build: number; 
     if (n > 0) { left[t] = n - 1; return t; }
     return 'locked' as TileName;
   }));
-  return { w: map.w, h: map.h, tiles };
+  return { ...map, tiles };
 }
 
 export interface StepResult { pos: Vec; facing: Facing; moved: boolean }
@@ -71,8 +101,9 @@ export function interactTarget(map: GridMap, pos: Vec, facing: Facing): Target |
   const x = pos.x + d.x;
   const y = pos.y + d.y;
   if (x < 0 || y < 0 || x >= map.w || y >= map.h) return null;
-  const tile = map.tiles[y][x];
-  return isInteractable(tile) ? { x, y, tile } : null;
+  const anchor = vehicleAnchorAt(map, x, y) ?? { x, y };
+  const tile = map.tiles[anchor.y][anchor.x];
+  return isInteractable(tile) ? { ...anchor, tile } : null;
 }
 
 export const KNOWN_TILES: readonly TileName[] = TILE_NAMES;
