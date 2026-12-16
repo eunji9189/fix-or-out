@@ -11,24 +11,27 @@ const G: Record<string, string> = {
   '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001001001001',
   '8': '111101111101111', '9': '111101111001111', ':': '000010000010000', '-': '000000111000000',
   '.': '000000000000010', '/': '001001010100100', '>': '100010001010100',
+  '+': '000010111010000', ',': '000000000010100', '(': '001010010010001', ')': '100010010010100',
+  '<': '001010100010001', '[': '110100100100110', ']': '011001001001011', '!': '010010010000010',
+  '%': '101001010100101', '=': '000111000111000', '*': '000101010101000', '?': '110001010000010',
 };
 
 export const GLYPH_W = 3;
 export const GLYPH_H = 5;
 
 /** 텍스트 폭(px) */
-export const textWidth = (s: string): number => (s.length ? s.length * (GLYPH_W + 1) - 1 : 0);
+export const textWidth = (s: string, scale = 1): number => (s.length ? (s.length * (GLYPH_W + 1) - 1) * scale : 0);
 
-export function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color = '#ffffff'): void {
+export function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color = '#ffffff', scale = 1): void {
   ctx.fillStyle = color;
   let cx = x;
   for (const ch of text.toUpperCase()) {
     const bits = G[ch];
     if (bits) {
       for (let i = 0; i < bits.length; i++) {
-        if (bits[i] === '1') ctx.fillRect(cx + (i % GLYPH_W), y + Math.floor(i / GLYPH_W), 1, 1);
+        if (bits[i] === '1') ctx.fillRect(cx + (i % GLYPH_W) * scale, y + Math.floor(i / GLYPH_W) * scale, scale, scale);
       }
     }
-    cx += GLYPH_W + 1;
+    cx += (GLYPH_W + 1) * scale;
   }
 }

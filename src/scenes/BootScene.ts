@@ -19,6 +19,6 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     generatePlaceholders(this);
     // ?demo 쿼리로 M0 플레이스홀더 확인 씬 진입 가능
-    this.scene.start(location.search.includes('demo') ? 'PlaceholderDemo' : 'Office');
+    this.scene.start(location.search.includes('demo') ? 'PlaceholderDemo' : 'Prep');
   }
 }

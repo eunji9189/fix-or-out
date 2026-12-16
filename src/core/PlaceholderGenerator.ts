@@ -4,21 +4,19 @@ import {
   charFrame, type Facing, type SpriteAsset, type TileName,
 } from '../config/assets';
 import { CHAR_H, CHAR_W, ICON_SIZE, TILE_SIZE } from '../config/constants';
-import { drawText, textWidth, GLYPH_H } from './PixelFont';
+
+/** 업무 단계 아이콘 한 글자 (문서/코딩/학습/검증/커밋/교육/화상/빌드/시험/로깅) */
+const ICON_KO: Record<(typeof ICON_NAMES)[number], string> = {
+  DOC: '문', COD: '코', TRN: '학', VER: '검', CMT: '밋', EDU: '교', VID: '화', FLS: '빌', TST: '시', LOG: '로',
+};
+import { TILE_SHORT_KO } from '../config/text';
+import { drawLabel, labelWidth } from './Font';
 
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
-const TILE_STYLE: Record<TileName, { bg: string; label: string }> = {
-  floor: { bg: '#e8e1d4', label: '' },
-  wall: { bg: '#8b8fa3', label: '' },
-  pc: { bg: '#3b82f6', label: 'PC' },
-  build: { bg: '#f97316', label: 'BLD' },
-  car: { bg: '#9ca3af', label: 'CAR' },
-  inbox: { bg: '#eab308', label: 'BOX' },
-  coffee: { bg: '#92400e', label: 'COF' },
-  boss_desk: { bg: '#b91c1c', label: 'BOSS' },
-  door: { bg: '#14b8a6', label: 'DOOR' },
-  sub_desk: { bg: '#15803d', label: 'SUB' },
+const TILE_BG: Record<TileName, string> = {
+  floor: '#e8e1d4', wall: '#8b8fa3', pc: '#3b82f6', build: '#f97316', car: '#9ca3af',
+  inbox: '#eab308', coffee: '#92400e', boss_desk: '#b91c1c', door: '#14b8a6', sub_desk: '#15803d',
 };
 
 function drawTileset(scene: Phaser.Scene, key: string): void {
@@ -28,16 +26,13 @@ function drawTileset(scene: Phaser.Scene, key: string): void {
   const ctx = tex.getContext();
   TILE_NAMES.forEach((name, i) => {
     const x = i * TILE_SIZE;
-    const st = TILE_STYLE[name];
-    ctx.fillStyle = st.bg;
+    ctx.fillStyle = TILE_BG[name];
     ctx.fillRect(x, 0, TILE_SIZE, TILE_SIZE);
     ctx.fillStyle = 'rgba(0,0,0,0.18)'; // 타일 경계선
     ctx.fillRect(x, 0, TILE_SIZE, 1);
     ctx.fillRect(x, 0, 1, TILE_SIZE);
-    if (st.label) {
-      const w = textWidth(st.label);
-      drawText(ctx, st.label, x + Math.floor((TILE_SIZE - w) / 2), Math.floor((TILE_SIZE - GLYPH_H) / 2));
-    }
+    const label = TILE_SHORT_KO[name];
+    if (label) drawLabel(ctx, label, x + Math.floor((TILE_SIZE - labelWidth(label, 7)) / 2), 4, '#ffffff', 7);
     tex.add(i, 0, x, 0, TILE_SIZE, TILE_SIZE);
   });
   tex.refresh();
@@ -90,7 +85,7 @@ function drawIcons(scene: Phaser.Scene): void {
     const x = i * ICON_SIZE;
     ctx.fillStyle = hex(ICON_COLORS[name]);
     ctx.fillRect(x, 0, ICON_SIZE, ICON_SIZE);
-    drawText(ctx, name.slice(0, 2), x, 1); // 8x8 안에는 앞 2글자만 들어간다
+    drawLabel(ctx, ICON_KO[name], x + Math.floor((ICON_SIZE - labelWidth(ICON_KO[name], 7)) / 2), 0, '#ffffff', 7); // 8x8 안에는 한 글자
     tex.add(i, 0, x, 0, ICON_SIZE, ICON_SIZE);
   });
   tex.refresh();

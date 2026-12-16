@@ -36,7 +36,13 @@ export class InputManager {
     }
     this.spaceKey = kb.addKey(K.SPACE);
     this.spaceKey.on('down', () => { this.action = true; });
-    kb.addKey(K.ESC).on('down', () => { this.pause = true; });
+    // 일시정지는 Phaser Key 상태(isDown)에 의존하지 않고 브라우저 keydown을 직접 받는다.
+    // keyup이 유실되거나(DevTools 등) IME가 켜져 있어도 event.code로 안정적으로 인식된다.
+    const onKey = (e: KeyboardEvent): void => {
+      if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) this.pause = true;
+    };
+    window.addEventListener('keydown', onKey);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('keydown', onKey));
   }
 
   /** 이동 가능한 순간에 호출. 탭(버퍼) 또는 홀드 반복에서 다음 이동 방향을 돌려준다. */

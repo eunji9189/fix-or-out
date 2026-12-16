@@ -1,14 +1,15 @@
 import {
   BUILD_DECAY_PER_MIN, BUILD_GRACE_MIN, DUE_RED, DUE_YELLOW, MIN_QUALITY, TIME_MULT,
 } from '../config/balance';
-import { STEP_DEFS, taskTypeById } from '../config/tasks';
+import { STEP_DEFS, STEP_RESOURCE, taskTypeById } from '../config/tasks';
+import type { ResourceKey, Resources } from '../model/Player';
 import type { Station, StepDef, Task, TaskType } from '../model/Task';
 
 export type ActionCode =
   | 'TOOK' | 'PLACED' | 'STARTED' | 'WORKED' | 'PICKED' | 'COMPLETED'
-  | 'WRONG_STATION' | 'STATION_BUSY' | 'HANDS_FULL' | 'INBOX_EMPTY' | 'WORKING' | 'NOTHING';
-export interface ActionResult { code: ActionCode; task?: Task }
-export interface WorldEvent { type: 'STEP_DONE' | 'TAKEN_OVER'; task: Task }
+  | 'WRONG_STATION' | 'NO_RESOURCE' | 'STATION_BUSY' | 'HANDS_FULL' | 'INBOX_EMPTY' | 'WORKING' | 'NOTHING';
+export interface ActionResult { code: ActionCode; task?: Task; need?: ResourceKey }
+export interface WorldEvent { type: 'STEP_DONE' | 'ESCALATED' | 'TAKEN_OVER'; task: Task }
 export type DueZone = 'green' | 'yellow' | 'red';
 
 const ACTIVE = new Set(['SPAWNED', 'CARRIED', 'AT_STATION', 'IN_PROGRESS', 'STEP_DONE']);
@@ -20,11 +21,20 @@ export class TaskWorld {
   now: number;
   private nextId = 1;
   stats = { completed: 0, taken: 0, score: 0, penalty: 0 };
+  /** true: due 초과 즉시 상사 처리(테스트용). false: BossAI가 걸어와서 takeOver()를 호출한다. */
+  autoTakeOver = true;
+  resources: Resources;
 
-  constructor(public stations: Station[], startNow = 0) { this.now = startNow; }
+  constructor(public stations: Station[], startNow = 0, resources?: Resources) {
+    this.now = startNow;
+    this.resources = resources ?? { board: 99, vehicle: 99, gpu: 99, coffee: 0 };
+  }
 
   // ---- 조회 ----
   get active(): Task[] { return this.tasks.filter((t) => ACTIVE.has(t.state)); }
+  /** due가 지나 상사가 오는 중인 업무 (오래된 순) */
+  escalated(): Task[] { return this.active.filter((t) => t.escalated).sort((a, b) => a.dueAt - b.dueAt); }
+  isActive(t: Task): boolean { return ACTIVE.has(t.state); }
   inbox(): Task[] { return this.tasks.filter((t) => t.state === 'SPAWNED').sort((a, b) => a.dueAt - b.dueAt); }
   stationAt(x: number, y: number): Station | undefined { return this.stations.find((s) => s.x === x && s.y === y); }
   taskAt(s: Station): Task | undefined { return s.taskId === null ? undefined : this.tasks.find((t) => t.id === s.taskId); }
@@ -43,7 +53,7 @@ export class TaskWorld {
     const task: Task = {
       id: this.nextId++, typeId: type.id, label: type.label, steps: [...type.steps], stepIndex: 0,
       value: type.value, createdAt: this.now, dueAt: this.now + Math.round(baseDue * type.dueMul),
-      state: 'SPAWNED', quality: 1, progress: 0, stationId: null, stepDoneAt: null, score: 0,
+      state: 'SPAWNED', quality: 1, progress: 0, stationId: null, stepDoneAt: null, score: 0, escalated: false,
     };
     this.tasks.push(task);
     return task;
@@ -103,7 +113,10 @@ export class TaskWorld {
       if (s) { const r = this.checkStepDone(t, s); if (r && r.code !== 'COMPLETED') events.push({ type: 'STEP_DONE', task: t }); }
     }
     for (const t of this.tasks) {
-      if (ACTIVE.has(t.state) && this.now >= t.dueAt) { this.takeOver(t); events.push({ type: 'TAKEN_OVER', task: t }); }
+      if (!ACTIVE.has(t.state) || t.escalated || this.now < t.dueAt) continue;
+      t.escalated = true;
+      events.push({ type: 'ESCALATED', task: t });
+      if (this.autoTakeOver) { this.takeOver(t); events.push({ type: 'TAKEN_OVER', task: t }); }
     }
     return events;
   }
@@ -112,6 +125,9 @@ export class TaskWorld {
   private place(t: Task, s: Station): ActionResult {
     const d = this.stepDef(t);
     if (d.station !== s.kind) return { code: 'WRONG_STATION', task: t };
+    const need = STEP_RESOURCE[t.steps[t.stepIndex]];
+    if (need && this.resources[need] < 1) return { code: 'NO_RESOURCE', task: t, need };
+    if (need) this.resources[need] -= 1;
     t.state = 'AT_STATION'; t.stationId = s.id; t.progress = 0; t.stepDoneAt = null;
     s.taskId = t.id;
     this.carried = null;
@@ -161,8 +177,11 @@ export class TaskWorld {
     this.stats.completed += 1; this.stats.score += t.score;
   }
 
-  /** due 초과: 상사가 대신 처리 (M3에서 상사 NPC 이동 연출 추가). 감점 = 업무 가치 */
-  private takeOver(t: Task): void {
+  /** 퇴근: 상사가 오던 중인 업무는 모두 상사가 처리한 것으로 확정 (PLAN 5장) */
+  finishDay(): void { for (const t of this.escalated()) this.takeOver(t); }
+
+  /** 상사가 대신 처리. 감점 = 업무 가치 */
+  takeOver(t: Task): void {
     t.state = 'ESCALATED';
     if (this.carried === t) this.carried = null;
     const s = this.stations.find((x) => x.id === t.stationId);

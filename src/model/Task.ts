@@ -30,6 +30,8 @@ export interface Task {
   stationId: string | null;
   stepDoneAt: number | null;
   score: number;
+  /** due 초과: 상사가 이 업무를 가지러 오는 중 (완료하면 막을 수 있다) */
+  escalated: boolean;
 }
 
 export interface Station { id: string; kind: StationKind; x: number; y: number; taskId: number | null }

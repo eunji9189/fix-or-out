@@ -2,25 +2,31 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/constants';
 import { computeZoom } from './core/scale';
 import { BootScene } from './scenes/BootScene';
+import { DayResultScene } from './scenes/DayResultScene';
 import { OfficeScene } from './scenes/OfficeScene';
 import { PlaceholderDemoScene } from './scenes/PlaceholderDemoScene';
+import { PrepScene } from './scenes/PrepScene';
 
-const game = new Phaser.Game({
-  type: Phaser.AUTO,
-  parent: 'game',
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
-  backgroundColor: '#14121c',
-  pixelArt: true, // nearest-neighbor, 안티앨리어싱 없음
-  roundPixels: true,
-  scale: {
-    mode: Phaser.Scale.NONE,
-    zoom: computeZoom(window.innerWidth, window.innerHeight),
-    autoCenter: Phaser.Scale.CENTER_BOTH,
-  },
-  scene: [BootScene, PlaceholderDemoScene, OfficeScene],
-});
+function start(): void {
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    width: GAME_WIDTH,
+    height: GAME_HEIGHT,
+    backgroundColor: '#14121c',
+    pixelArt: true, // nearest-neighbor, 안티앨리어싱 없음
+    roundPixels: true,
+    scale: {
+      mode: Phaser.Scale.NONE,
+      zoom: computeZoom(window.innerWidth, window.innerHeight),
+      autoCenter: Phaser.Scale.CENTER_BOTH,
+    },
+    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene],
+  });
 
-window.addEventListener('resize', () => {
-  game.scale.setZoom(computeZoom(window.innerWidth, window.innerHeight));
-});
+  window.addEventListener('resize', () => {
+    game.scale.setZoom(computeZoom(window.innerWidth, window.innerHeight));
+  });
+}
+
+start();

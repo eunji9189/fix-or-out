@@ -39,11 +39,11 @@ export function isInteractable(tile: TileName): boolean {
 export interface StepResult { pos: Vec; facing: Facing; moved: boolean }
 
 /** 방향키 한 번 = 방향 전환 + 막히지 않았다면 정확히 한 칸 이동 */
-export function step(map: GridMap, pos: Vec, dir: Facing): StepResult {
+export function step(map: GridMap, pos: Vec, dir: Facing, blocked?: (x: number, y: number) => boolean): StepResult {
   const d = DELTA[dir];
   const nx = pos.x + d.x;
   const ny = pos.y + d.y;
-  if (isSolid(map, nx, ny)) return { pos, facing: dir, moved: false };
+  if (isSolid(map, nx, ny) || blocked?.(nx, ny)) return { pos, facing: dir, moved: false };
   return { pos: { x: nx, y: ny }, facing: dir, moved: true };
 }
 

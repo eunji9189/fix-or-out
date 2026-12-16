@@ -1,4 +1,5 @@
 import type { IconName } from './assets';
+import type { ResourceKey } from '../model/Player';
 import type { StepDef, StepKind, TaskType } from '../model/Task';
 
 /** amount 단위: mash=누른 횟수, hold=초, auto/start=게임 분 */
@@ -22,15 +23,20 @@ export const STEP_ICON: Record<StepKind, IconName> = {
 
 /** M2에서 쓰는 업무 유형 (PLAN 8.1 중 선임 이상/고정 시각 업무 제외). dueMul은 파이프라인 길이 보정. */
 export const TASK_TYPES: readonly TaskType[] = [
-  { id: 'doc', label: 'DOCS', steps: ['DOC'], value: 10, dueMul: 1, weight: 3, minDay: 1 },
-  { id: 'edu', label: 'EDU', steps: ['EDU'], value: 5, dueMul: 1.2, weight: 1, minDay: 1 },
-  { id: 'feature', label: 'FEATURE', steps: ['CODE', 'COMMIT'], value: 20, dueMul: 1.3, weight: 3, minDay: 1 },
-  { id: 'bugfix', label: 'BUGFIX', steps: ['CODE', 'FLASH', 'VEHICLE_TEST', 'COMMIT'], value: 35, dueMul: 2.2, weight: 2, minDay: 2 },
-  { id: 'logging', label: 'LOGGING', steps: ['LOGGING', 'VERIFY'], value: 25, dueMul: 1.5, weight: 2, minDay: 3 },
+  { id: 'doc', label: '문서', steps: ['DOC'], value: 10, dueMul: 1, weight: 3, minDay: 1 },
+  { id: 'edu', label: '교육', steps: ['EDU'], value: 5, dueMul: 1.2, weight: 1, minDay: 1 },
+  { id: 'feature', label: '기능개발', steps: ['CODE', 'COMMIT'], value: 20, dueMul: 1.3, weight: 3, minDay: 1 },
+  { id: 'bugfix', label: '버그수정', steps: ['CODE', 'FLASH', 'VEHICLE_TEST', 'COMMIT'], value: 35, dueMul: 2.2, weight: 2, minDay: 2 },
+  { id: 'logging', label: '로깅', steps: ['LOGGING', 'VERIFY'], value: 25, dueMul: 1.5, weight: 2, minDay: 3 },
 ];
 
 export const taskTypeById = (id: string): TaskType => {
   const t = TASK_TYPES.find((x) => x.id === id);
   if (!t) throw new Error(`unknown task type ${id}`);
   return t;
+};
+
+/** 스테이션에 올릴 때 소모되는 리소스 */
+export const STEP_RESOURCE: Partial<Record<StepKind, ResourceKey>> = {
+  FLASH: 'board', VEHICLE_TEST: 'vehicle', LOGGING: 'vehicle', TRAIN: 'gpu',
 };
