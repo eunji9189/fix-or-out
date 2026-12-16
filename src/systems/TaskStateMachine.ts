@@ -1,0 +1,176 @@
+import {
+  BUILD_DECAY_PER_MIN, BUILD_GRACE_MIN, DUE_RED, DUE_YELLOW, MIN_QUALITY, TIME_MULT,
+} from '../config/balance';
+import { STEP_DEFS, taskTypeById } from '../config/tasks';
+import type { Station, StepDef, Task, TaskType } from '../model/Task';
+
+export type ActionCode =
+  | 'TOOK' | 'PLACED' | 'STARTED' | 'WORKED' | 'PICKED' | 'COMPLETED'
+  | 'WRONG_STATION' | 'STATION_BUSY' | 'HANDS_FULL' | 'INBOX_EMPTY' | 'WORKING' | 'NOTHING';
+export interface ActionResult { code: ActionCode; task?: Task }
+export interface WorldEvent { type: 'STEP_DONE' | 'TAKEN_OVER'; task: Task }
+export type DueZone = 'green' | 'yellow' | 'red';
+
+const ACTIVE = new Set(['SPAWNED', 'CARRIED', 'AT_STATION', 'IN_PROGRESS', 'STEP_DONE']);
+
+/** 업무(Task) 상태 머신 + 스테이션 점유를 관리한다 (PLAN 8.2). 화면/입력과 무관한 순수 로직. */
+export class TaskWorld {
+  tasks: Task[] = [];
+  carried: Task | null = null;
+  now: number;
+  private nextId = 1;
+  stats = { completed: 0, taken: 0, score: 0, penalty: 0 };
+
+  constructor(public stations: Station[], startNow = 0) { this.now = startNow; }
+
+  // ---- 조회 ----
+  get active(): Task[] { return this.tasks.filter((t) => ACTIVE.has(t.state)); }
+  inbox(): Task[] { return this.tasks.filter((t) => t.state === 'SPAWNED').sort((a, b) => a.dueAt - b.dueAt); }
+  stationAt(x: number, y: number): Station | undefined { return this.stations.find((s) => s.x === x && s.y === y); }
+  taskAt(s: Station): Task | undefined { return s.taskId === null ? undefined : this.tasks.find((t) => t.id === s.taskId); }
+  stepDef(t: Task): StepDef { return STEP_DEFS[t.steps[t.stepIndex]]; }
+  isLastStep(t: Task): boolean { return t.stepIndex === t.steps.length - 1; }
+  dueRatio(t: Task): number { return Math.max(0, Math.min(1, (t.dueAt - this.now) / (t.dueAt - t.createdAt))); }
+  dueZone(t: Task): DueZone { const r = this.dueRatio(t); return r > DUE_YELLOW ? 'green' : r >= DUE_RED ? 'yellow' : 'red'; }
+  /** 현재 단계 진행률 0~1 */
+  stepProgress(t: Task): number {
+    const d = this.stepDef(t);
+    return d.amount > 0 ? Math.min(1, t.progress / d.amount) : 0;
+  }
+
+  // ---- 생성 ----
+  spawn(type: TaskType, baseDue: number): Task {
+    const task: Task = {
+      id: this.nextId++, typeId: type.id, label: type.label, steps: [...type.steps], stepIndex: 0,
+      value: type.value, createdAt: this.now, dueAt: this.now + Math.round(baseDue * type.dueMul),
+      state: 'SPAWNED', quality: 1, progress: 0, stationId: null, stepDoneAt: null, score: 0,
+    };
+    this.tasks.push(task);
+    return task;
+  }
+  spawnById(typeId: string, baseDue: number): Task { return this.spawn(taskTypeById(typeId), baseDue); }
+
+  // ---- 플레이어 행동 ----
+  /** 지시함에서 가장 급한 업무를 집어 든다 */
+  pressInbox(): ActionResult {
+    if (this.carried) return { code: 'HANDS_FULL' };
+    const t = this.inbox()[0];
+    if (!t) return { code: 'INBOX_EMPTY' };
+    t.state = 'CARRIED';
+    this.carried = t;
+    return { code: 'TOOK', task: t };
+  }
+
+  /** 스테이션 앞에서 Space (탭) */
+  pressStation(s: Station): ActionResult {
+    const t = this.taskAt(s);
+    if (!t) {
+      if (!this.carried) return { code: 'NOTHING' };
+      return this.place(this.carried, s);
+    }
+    switch (t.state) {
+      case 'AT_STATION': return this.startWork(t);
+      case 'IN_PROGRESS': {
+        const d = this.stepDef(t);
+        if (d.mode === 'mash') { t.progress += 1; return this.checkStepDone(t, s) ?? { code: 'WORKED', task: t }; }
+        return { code: 'WORKING', task: t };
+      }
+      case 'STEP_DONE': return this.pickUp(t, s);
+      default: return { code: 'NOTHING' };
+    }
+  }
+
+  /** Space 홀드 중 매 프레임 호출 (hold 방식 단계만 반응) */
+  hold(s: Station, dtSec: number): ActionResult | null {
+    const t = this.taskAt(s);
+    if (!t || t.state !== 'IN_PROGRESS' || this.stepDef(t).mode !== 'hold') return null;
+    t.progress += dtSec;
+    return this.checkStepDone(t, s);
+  }
+
+  // ---- 시간 ----
+  /** 시계가 nowMin이 되도록 진행: 자동 단계 진행 + due 초과 처리 */
+  tick(nowMin: number): WorldEvent[] {
+    const dt = Math.max(0, nowMin - this.now);
+    this.now = nowMin;
+    const events: WorldEvent[] = [];
+    for (const t of this.tasks) {
+      if (t.state !== 'IN_PROGRESS') continue;
+      const m = this.stepDef(t).mode;
+      if (m !== 'auto' && m !== 'start') continue;
+      t.progress += dt;
+      const s = this.stations.find((x) => x.id === t.stationId);
+      if (s) { const r = this.checkStepDone(t, s); if (r && r.code !== 'COMPLETED') events.push({ type: 'STEP_DONE', task: t }); }
+    }
+    for (const t of this.tasks) {
+      if (ACTIVE.has(t.state) && this.now >= t.dueAt) { this.takeOver(t); events.push({ type: 'TAKEN_OVER', task: t }); }
+    }
+    return events;
+  }
+
+  // ---- 내부 ----
+  private place(t: Task, s: Station): ActionResult {
+    const d = this.stepDef(t);
+    if (d.station !== s.kind) return { code: 'WRONG_STATION', task: t };
+    t.state = 'AT_STATION'; t.stationId = s.id; t.progress = 0; t.stepDoneAt = null;
+    s.taskId = t.id;
+    this.carried = null;
+    if (d.mode === 'auto') t.state = 'IN_PROGRESS';
+    else if (d.mode === 'instant') return this.checkStepDone(t, s, true) ?? { code: 'PLACED', task: t };
+    return { code: 'PLACED', task: t };
+  }
+
+  private startWork(t: Task): ActionResult {
+    t.state = 'IN_PROGRESS';
+    const d = this.stepDef(t);
+    if (d.mode === 'mash') {
+      t.progress = 1;
+      const s = this.stations.find((x) => x.id === t.stationId)!;
+      return this.checkStepDone(t, s) ?? { code: 'STARTED', task: t };
+    }
+    return { code: 'STARTED', task: t };
+  }
+
+  /** 단계 완료 여부 확인. 완료되면 STEP_DONE 또는 COMPLETED로 전이. */
+  private checkStepDone(t: Task, s: Station, force = false): ActionResult | null {
+    const d = this.stepDef(t);
+    if (!force && t.progress < d.amount) return null;
+    if (this.isLastStep(t)) { this.complete(t, s); return { code: 'COMPLETED', task: t }; }
+    t.state = 'STEP_DONE'; t.stepDoneAt = this.now; t.progress = 0;
+    return { code: 'WORKED', task: t };
+  }
+
+  private pickUp(t: Task, s: Station): ActionResult {
+    if (this.carried) return { code: 'HANDS_FULL' };
+    if (t.steps[t.stepIndex] === 'FLASH' && t.stepDoneAt !== null) {
+      const late = this.now - t.stepDoneAt - BUILD_GRACE_MIN; // 빌드 늦게 회수 → 품질 하락
+      if (late > 0) t.quality = Math.max(MIN_QUALITY, t.quality - late * BUILD_DECAY_PER_MIN);
+    }
+    s.taskId = null; t.stationId = null; t.stepIndex += 1; t.progress = 0; t.stepDoneAt = null;
+    t.state = 'CARRIED';
+    this.carried = t;
+    return { code: 'PICKED', task: t };
+  }
+
+  private complete(t: Task, s: Station): void {
+    const r = this.dueRatio(t);
+    const mult = r > DUE_YELLOW ? TIME_MULT.early : r >= DUE_RED ? TIME_MULT.normal : TIME_MULT.late;
+    t.score = Math.round(t.value * t.quality * mult);
+    t.state = 'COMPLETED';
+    s.taskId = null; t.stationId = null;
+    this.stats.completed += 1; this.stats.score += t.score;
+  }
+
+  /** due 초과: 상사가 대신 처리 (M3에서 상사 NPC 이동 연출 추가). 감점 = 업무 가치 */
+  private takeOver(t: Task): void {
+    t.state = 'ESCALATED';
+    if (this.carried === t) this.carried = null;
+    const s = this.stations.find((x) => x.id === t.stationId);
+    if (s) s.taskId = null;
+    t.stationId = null;
+    t.state = 'TAKEN_OVER';
+    this.stats.taken += 1; this.stats.penalty += t.value;
+  }
+
+  get dayScore(): number { return this.stats.score - this.stats.penalty; }
+}

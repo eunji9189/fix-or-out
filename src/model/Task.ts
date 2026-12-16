@@ -1,0 +1,35 @@
+export type StationKind = 'PC' | 'BUILD' | 'VEHICLE';
+export type StepKind = 'DOC' | 'CODE' | 'TRAIN' | 'VERIFY' | 'COMMIT' | 'EDU' | 'VIDEO_CALL' | 'FLASH' | 'VEHICLE_TEST' | 'LOGGING';
+export type TaskState = 'SPAWNED' | 'CARRIED' | 'AT_STATION' | 'IN_PROGRESS' | 'STEP_DONE' | 'COMPLETED' | 'ESCALATED' | 'TAKEN_OVER';
+
+/**
+ * 작업 방식
+ * - mash: Space 연타 (progress 1회당 +1)
+ * - hold: Space 홀드 (progress = 누른 초)
+ * - instant: 스테이션에 올리는 즉시 완료
+ * - auto: 올리면 자동 진행 (게임 분 단위)
+ * - start: Space로 시작해야 하고, 시작 후엔 자동 진행 (게임 분 단위)
+ */
+export type WorkMode = 'mash' | 'hold' | 'instant' | 'auto' | 'start';
+
+export interface StepDef { station: StationKind; mode: WorkMode; amount: number }
+export interface TaskType { id: string; label: string; steps: StepKind[]; value: number; dueMul: number; weight: number; minDay: number }
+
+export interface Task {
+  id: number;
+  typeId: string;
+  label: string;
+  steps: StepKind[];
+  stepIndex: number;
+  value: number;
+  createdAt: number; // 게임 분
+  dueAt: number; // 게임 분
+  state: TaskState;
+  quality: number; // 0.6 ~ 1.3
+  progress: number;
+  stationId: string | null;
+  stepDoneAt: number | null;
+  score: number;
+}
+
+export interface Station { id: string; kind: StationKind; x: number; y: number; taskId: number | null }
