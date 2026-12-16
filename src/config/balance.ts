@@ -53,8 +53,8 @@ export const TEAM_BUDGET_BASE: Record<Rank, number> = {
   RESEARCHER: 60_000, SENIOR: 75_000, PRINCIPAL: 100_000, PART_LEAD: 140_000,
   TEAM_LEAD: 190_000, DIRECTOR: 250_000, LAB_HEAD: 325_000, DIVISION_HEAD: 400_000,
 };
-export const START_RESOURCES: Resources = { board: 3, vehicle: 4, gpu: 1, coffee: 2 };
-export const RESOURCE_PRICE: Resources = { board: 20_000, vehicle: 15_000, gpu: 50_000, coffee: 3_000 };
+export const START_RESOURCES: Resources = { board: 3, gpu: 1, coffee: 2 };
+export const RESOURCE_PRICE: Resources = { board: 20_000, gpu: 50_000, coffee: 3_000 };
 /** 아직 게임플레이에서 쓰이지 않는 리소스 (사용처는 이후 마일스톤) */
 export const UNUSED_RESOURCES: readonly (keyof Resources)[] = [];
 

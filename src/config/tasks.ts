@@ -47,5 +47,5 @@ export const TYPE_KEYS = 'ASDFGHJKLQWERTYUIOZXCVBNM';
 
 /** 스테이션에 올릴 때 소모되는 리소스 */
 export const STEP_RESOURCE: Partial<Record<StepKind, ResourceKey>> = {
-  FLASH: 'board', VEHICLE_TEST: 'vehicle', LOGGING: 'vehicle', TRAIN: 'gpu',
+  FLASH: 'board', TRAIN: 'gpu',
 };

@@ -232,7 +232,7 @@ describe('업무 위임', () => {
   });
   it('위임에도 리소스가 든다', () => {
     const s = principal(); const { w, st } = desk(s, 'AI', 'ai');
-    w.resources = { board: 0, vehicle: 9, gpu: 9, coffee: 0 };
+    w.resources = { board: 0, gpu: 9, coffee: 0 };
     const t = w.spawnById('bugfix', 180); w.pressInbox();
     // CODE는 PC에서 → 부하(AI)에게 맡기고 끝난 뒤 FLASH(보드 필요)를 다시 맡기면 보드 부족
     w.pressStation(st); w.tick(540 + 60); w.pressStation(st);

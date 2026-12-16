@@ -9,7 +9,7 @@ export const RANK_KO: Record<Rank, string> = {
 };
 
 export const RESOURCE_KO: Record<ResourceKey, string> = {
-  board: '보드', vehicle: '차량 예약권', gpu: 'GPU 크레딧', coffee: '커피',
+  board: '보드', gpu: 'GPU 크레딧', coffee: '커피',
 };
 
 /** 상태 줄에 보이는 시설 이름 */

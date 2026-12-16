@@ -97,7 +97,7 @@ export function advanceDay(s: GameState): void {
 
 // ---- 출근 준비: 리소스 구매 ----
 export type Cart = Record<ResourceKey, number>;
-export const emptyCart = (): Cart => ({ board: 0, vehicle: 0, gpu: 0, coffee: 0 });
+export const emptyCart = (): Cart => ({ board: 0, gpu: 0, coffee: 0 });
 export const cartTotal = (c: Cart): number => RESOURCE_KEYS.reduce((s, k) => s + c[k] * RESOURCE_PRICE[k], 0);
 
 /** 장바구니 수량을 delta만큼 바꾼다. 0 미만이거나 예산을 넘으면 변경하지 않는다. */

@@ -514,7 +514,7 @@ export class OfficeScene extends Phaser.Scene {
     }
     this.status.set(`대상: ${this.facingClient() ? '찾아온 고객' : t ? this.targetName(t.tile, t.x, t.y) : '-'}  ESC: 정지`);
     const r = this.world.resources;
-    this.res.set(`보드 ${r.board}   예약권 ${r.vehicle}   GPU ${r.gpu}`);
+    this.res.set(`보드 ${r.board}   GPU ${r.gpu}`);
     const v = this.world.vitals;
     this.vit.set(`체력 ${Math.round(v.stamina)}/${v.max}   스트레스 ${gameState.stress}`);
     const ts = this.targetStation();

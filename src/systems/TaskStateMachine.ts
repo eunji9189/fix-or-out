@@ -44,7 +44,7 @@ export class TaskWorld {
 
   constructor(public stations: Station[], startNow = 0, resources?: Resources) {
     this.now = startNow;
-    this.resources = resources ?? { board: 99, vehicle: 99, gpu: 99, coffee: 0 };
+    this.resources = resources ?? { board: 99, gpu: 99, coffee: 0 };
   }
 
   // ---- 조회 ----

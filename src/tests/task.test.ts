@@ -17,7 +17,7 @@ const S = (w: TaskWorld, id: string): Station => w.stations.find((s) => s.id ===
 
 describe('즉시 단계 자동 회수', () => {
   it('커밋(즉시 단계)은 Space 한 번으로 끝나고 바로 다음 단계로 들고 간다', () => {
-    const w = mk(); const t = w.spawnById('release', 1000); w.resources.board = 9; w.resources.vehicle = 9;
+    const w = mk(); const t = w.spawnById('release', 1000); w.resources.board = 9;
     w.pressInbox();
     expect(w.pressStation(S(w, 'pc1')).code).toBe('PICKED');
     expect(t.stepIndex).toBe(1); expect(t.state).toBe('CARRIED'); expect(w.carried).toBe(t);

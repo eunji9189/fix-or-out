@@ -57,13 +57,13 @@ describe('TaskWorld 에스컬레이션/리소스', () => {
     w.tick(540 + 11); w.finishDay();
     expect(a.state).toBe('TAKEN_OVER'); expect(b.state).toBe('SPAWNED'); expect(w.stats.penalty).toBe(10);
   });
-  it('보드/차량 리소스가 없으면 올릴 수 없고, 있으면 올릴 때 1개 소모', () => {
-    const w = new TaskWorld(stations(), 540, { board: 1, vehicle: 0, gpu: 0, coffee: 0 });
+  it('보드/GPU 리소스가 없으면 올릴 수 없고, 있으면 올릴 때 1개 소모', () => {
+    const w = new TaskWorld(stations(), 540, { board: 1, gpu: 0, coffee: 0 });
     const t = w.spawnById('bugfix', 5000); t.stepIndex = 1; t.state = 'CARRIED'; w.carried = t; // FLASH
     expect(w.pressStation(w.stations[1]).code).toBe('PLACED'); expect(w.resources.board).toBe(0);
-    t.stepIndex = 2; t.state = 'CARRIED'; w.stations[1].taskId = null; t.stationId = null; w.carried = t; // VEHICLE_TEST
-    const r = w.pressStation(w.stations[2]);
-    expect(r.code).toBe('NO_RESOURCE'); expect(r.need).toBe('vehicle'); expect(w.carried).toBe(t);
+    const t2 = w.spawnById('train', 5000); t2.stepIndex = 0; t2.state = 'CARRIED'; w.carried = t2; // TRAIN
+    const r = w.pressStation(w.stations[0]);
+    expect(r.code).toBe('NO_RESOURCE'); expect(r.need).toBe('gpu'); expect(w.carried).toBe(t2);
   });
 });
 
@@ -160,7 +160,7 @@ describe('GameState / 구매', () => {
     expect(() => applyPurchase(s, { ...emptyCart(), gpu: 999 })).toThrow();
   });
   it('정산 반영 후 다음 날로 넘어가면 일차+1, 예산 지급', () => {
-    const s = newGameState(); const w = mkWorld(); w.resources = { board: 0, vehicle: 1, gpu: 1, coffee: 2 };
+    const s = newGameState(); const w = mkWorld(); w.resources = { board: 0, gpu: 1, coffee: 2 };
     const r = evaluateDay({ day: 1, rank: 'RESEARCHER', world: w, reputation: s.reputation, streakDays: 0 });
     applyDayResult(s, r, w.resources); advanceDay(s);
     expect(s.day).toBe(2); expect(s.history.length).toBe(1); expect(s.resources.board).toBe(0);
