@@ -51,9 +51,10 @@ export const ICON_NAMES = [
   'DOC', 'COD', 'TRN', 'VER', 'CMT', 'EDU', 'VID', 'FLS', 'TST', 'LOG',
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
+/** 업무 블록 색 = 그 단계를 처리하는 장소 타일 색 (PC 파랑 / 빌드 주황 / 차량 회색). 처음 봐도 같은 색 장소로 가면 된다. */
 export const ICON_COLORS: Record<IconName, number> = {
-  DOC: 0x64748b, COD: 0x2563eb, TRN: 0x9333ea, VER: 0x16a34a, CMT: 0x0891b2,
-  EDU: 0xca8a04, VID: 0xdb2777, FLS: 0xea580c, TST: 0x475569, LOG: 0x65a30d,
+  DOC: 0x3b82f6, COD: 0x3b82f6, TRN: 0x3b82f6, VER: 0x3b82f6, CMT: 0x3b82f6, EDU: 0x3b82f6, VID: 0x3b82f6,
+  FLS: 0xf97316, TST: 0x9ca3af, LOG: 0x9ca3af,
 };
 export const ICONS: { key: string; src: string | null; size: number } = {
   key: 'icons_task',

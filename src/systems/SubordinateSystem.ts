@@ -1,7 +1,7 @@
 /** 부하직원: TO, 채용(팀 예산 일회성 도입비), 사기, 숙련도, 위임 시 처리 능력 (PLAN 11장). 화면과 무관한 순수 로직. */
 import { rankIndex } from '../config/balance';
 import {
-  DOC_DUE_BONUS, LOW_MORALE, LOW_MORALE_QUALITY, LOW_MORALE_SPEED, PARTY_COST, PARTY_MORALE, PARTY_STAMINA_COST, PRAISE_MORALE,
+  DISPATCHER_FEE, DISPATCHER_UNLOCK, DISPATCH_MIN, DOC_DUE_BONUS, LOW_MORALE, LOW_MORALE_QUALITY, LOW_MORALE_SPEED, PARTY_COST, PARTY_MORALE, PARTY_STAMINA_COST, PRAISE_MORALE,
   START_MORALE, SUB_HANDLES, SUB_MAX_LEVEL, SUB_NAMES, SUB_LEVEL_SPEED, SUB_TIER, SUB_TO, SUB_TYPE_KO, SUB_XP_PER_LEVEL,
   type SubTier, type SubType,
 } from '../config/subordinates';
@@ -97,6 +97,24 @@ export function applyParty(s: GameState): void {
 export function addSubWork(s: GameState, work: Readonly<Record<number, number>>): void {
   for (const u of s.subs) u.xp += work[u.id] ?? 0;
 }
+
+/** 업무 분배 담당을 고용했으면 업무 한 건을 나눠 주는 간격(게임 분), 아니면 null */
+export const dispatchEveryFor = (s: GameState): number | null => (s.dispatcher ? DISPATCH_MIN / SUB_TIER.SENIOR.speed : null);
+
+export function dispatcherBlockedReason(s: GameState): string | null {
+  if (s.dispatcher) return '이미 고용했습니다';
+  if (rankIndex(s.rank) < rankIndex(DISPATCHER_UNLOCK)) return `${rankKoShort(DISPATCHER_UNLOCK)}부터 고용 가능`;
+  if (s.teamBudget < DISPATCHER_FEE) return '팀 예산이 부족합니다';
+  return null;
+}
+/** 고용: TO를 쓰지 않는다. 도입비는 팀 예산에서 한 번, 환불 없음 */
+export function hireDispatcher(s: GameState): void {
+  const why = dispatcherBlockedReason(s);
+  if (why) throw new Error(why);
+  s.teamBudget -= DISPATCHER_FEE;
+  s.dispatcher = { name: SUB_NAMES[(s.nextSubId++ - 1) % SUB_NAMES.length] };
+}
+export function fireDispatcher(s: GameState): void { s.dispatcher = null; }
 
 /** 문서/PM형 부하가 있으면 모든 업무 due +10% (중복 적용 없음) */
 export const dueBonusFor = (s: GameState): number => (s.subs.some((u) => u.type === 'doc') ? DOC_DUE_BONUS : 1);

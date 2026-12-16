@@ -11,7 +11,7 @@ export type ActionCode =
   | 'TOOK' | 'PLACED' | 'STARTED' | 'WORKED' | 'PICKED' | 'COMPLETED'
   | 'WRONG_KEY' | 'DELEGATED' | 'SUB_CANT' | 'WRONG_STATION' | 'NO_RESOURCE' | 'STATION_BUSY' | 'HANDS_FULL' | 'INBOX_EMPTY' | 'WORKING' | 'NOTHING';
 export interface ActionResult { code: ActionCode; task?: Task; need?: ResourceKey }
-export interface WorldEvent { type: 'STEP_DONE' | 'ESCALATED' | 'TAKEN_OVER'; task: Task }
+export interface WorldEvent { type: 'STEP_DONE' | 'ESCALATED' | 'TAKEN_OVER' | 'DISPATCHED'; task: Task }
 export type DueZone = 'green' | 'yellow' | 'red';
 
 const ACTIVE = new Set(['SPAWNED', 'CARRIED', 'AT_STATION', 'IN_PROGRESS', 'STEP_DONE']);
@@ -38,6 +38,9 @@ export class TaskWorld {
   vitals = { stamina: START_STAMINA, max: START_STAMINA };
   /** 단계별 작업량 배율 (스킬 레벨이 낮춰 준다). 기본 1 */
   amountMul: (kind: StepKind) => number = () => 1;
+  /** 업무 분배형 부하: 이 간격(게임 분)마다 업무 한 건을 빈 부하 자리로 나눠 준다. null이면 없음 */
+  dispatchEvery: number | null = null;
+  private nextDispatch = 0;
 
   constructor(public stations: Station[], startNow = 0, resources?: Resources) {
     this.now = startNow;
@@ -156,7 +159,17 @@ export class TaskWorld {
       if (m !== 'auto' && m !== 'start') continue;
       t.progress += dt;
       const s = this.stations.find((x) => x.id === t.stationId);
-      if (s) { const r = this.checkStepDone(t, s); if (r && r.code !== 'COMPLETED') events.push({ type: 'STEP_DONE', task: t }); }
+      if (s) {
+        const r = this.checkStepDone(t, s);
+        if (r && r.code !== 'COMPLETED') {
+          if (!this.continueWithSub(t, s)) events.push({ type: 'STEP_DONE', task: t });
+        }
+      }
+    }
+    if (this.dispatchEvery !== null && this.now >= this.nextDispatch) {
+      const d = this.dispatchOne();
+      this.nextDispatch = this.now + this.dispatchEvery;
+      if (d) events.push({ type: 'DISPATCHED', task: d });
     }
     for (const t of this.tasks) {
       if (!ACTIVE.has(t.state) || t.escalated || this.now < t.dueAt) continue;
@@ -179,7 +192,10 @@ export class TaskWorld {
     s.taskId = t.id;
     this.carried = null;
     if (d.mode === 'auto') t.state = 'IN_PROGRESS';
-    else if (d.mode === 'instant') return this.checkStepDone(t, s, true) ?? { code: 'PLACED', task: t };
+    else if (d.mode === 'instant') {
+      const r = this.checkStepDone(t, s, true) ?? { code: 'PLACED', task: t };
+      return r.code === 'WORKED' ? this.pickUp(t, s) : r; // 즉시 단계는 Space 한 번으로 끝내고 바로 다음 단계로 들고 간다
+    }
     return { code: 'PLACED', task: t };
   }
 
@@ -193,6 +209,44 @@ export class TaskWorld {
     s.taskId = t.id;
     this.carried = null;
     return { code: 'DELEGATED', task: t };
+  }
+
+  /** 분배: 지시함의 급한 업무, 그다음 부하 책상에서 막힌(다음 단계를 그 부하가 못 하는) 업무를 처리 가능한 빈 책상으로 보낸다 */
+  private dispatchOne(): Task | null {
+    const idle = (kind: StepKind): Station | undefined => this.stations.find((x) => x.kind === 'DESK' && x.sub && x.taskId === null && x.sub.handles(kind));
+    const canPay = (kind: StepKind): boolean => { const need = STEP_RESOURCE[kind]; return !need || this.resources[need] >= 1; };
+    const go = (t: Task, d: Station): void => {
+      const need = STEP_RESOURCE[t.steps[t.stepIndex]];
+      if (need) this.resources[need] -= 1;
+      t.state = 'IN_PROGRESS'; t.stationId = d.id; t.progress = 0; t.stepDoneAt = null;
+      d.taskId = t.id;
+    };
+    for (const t of this.inbox()) {
+      const d = idle(t.steps[t.stepIndex]);
+      if (d && canPay(t.steps[t.stepIndex])) { go(t, d); return t; }
+    }
+    for (const s of this.stations) {
+      const t = s.kind === 'DESK' ? this.taskAt(s) : undefined;
+      if (!t || t.state !== 'STEP_DONE' || this.isLastStep(t)) continue;
+      const next = t.steps[t.stepIndex + 1];
+      const d = idle(next);
+      if (!d || !canPay(next)) continue;
+      s.taskId = null; t.stepIndex += 1; t.progress = 0;
+      go(t, d); return t;
+    }
+    return null;
+  }
+
+  /** 부하가 단계를 끝냈을 때 다음 단계도 같은 부하가 처리할 수 있으면 회수 없이 바로 이어서 맡는다 */
+  private continueWithSub(t: Task, s: Station): boolean {
+    if (s.kind !== 'DESK' || !s.sub || t.state !== 'STEP_DONE') return false;
+    const next = t.steps[t.stepIndex + 1];
+    if (!s.sub.handles(next)) return false;
+    const need = STEP_RESOURCE[next];
+    if (need && this.resources[need] < 1) return false;
+    if (need) this.resources[need] -= 1;
+    t.stepIndex += 1; t.state = 'IN_PROGRESS'; t.progress = 0; t.stepDoneAt = null;
+    return true;
   }
 
   private startWork(t: Task): ActionResult {

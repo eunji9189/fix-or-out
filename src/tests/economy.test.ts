@@ -9,7 +9,7 @@ import { budgetPayout } from '../systems/EconomySystem';
 import { applyWeeklyResult, buildQuiz, answerQuiz, lateMinute, quizDone } from '../systems/EventSystem';
 import { amountMulFor, promotionStatus, settleDay } from '../systems/ProgressionSystem';
 import {
-  addSubWork, dueBonusFor, fire, hire, hireBlockedReason, lowMorale, praise, subInfo, subLevel, toFor,
+  addSubWork, dispatchEveryFor, dispatcherBlockedReason, fireDispatcher, hireDispatcher, dueBonusFor, fire, hire, hireBlockedReason, lowMorale, praise, subInfo, subLevel, toFor,
 } from '../systems/SubordinateSystem';
 import { TaskWorld } from '../systems/TaskStateMachine';
 import { buyBlockedReason, buyItem, equipEffects, equipItem, isEquipped, toggleEquip } from '../systems/WardrobeSystem';
@@ -163,6 +163,34 @@ describe('부하 사기와 숙련도', () => {
   });
 });
 
+describe('업무 분배형', () => {
+  it('고용하면 TO를 쓰지 않고 선임급 도입비만 팀 예산에서 나가며, 한 명만 고용된다', () => {
+    const s = lead(); s.teamBudget = 2_000_000;
+    expect(dispatchEveryFor(s)).toBeNull();
+    const to = toFor(s);
+    hireDispatcher(s);
+    expect(s.teamBudget).toBe(2_000_000 - SUB_TIER.SENIOR.fee);
+    expect(s.subs.length).toBe(0); expect(toFor(s)).toBe(to);
+    expect(dispatchEveryFor(s)).not.toBeNull();
+    expect(dispatcherBlockedReason(s)).toBe('이미 고용했습니다');
+    fireDispatcher(s); expect(dispatchEveryFor(s)).toBeNull();
+  });
+  it('지시함의 업무를 처리 가능한 빈 부하 책상에 자동으로 나눠 주고, 막힌 다음 단계도 옮긴다', () => {
+    const s = lead();
+    const dev: Station = { id: 'D1', kind: 'DESK', x: 14, y: 5, taskId: null, sub: subInfo(hire(s, 'SENIOR', 'dev')) };
+    const tst: Station = { id: 'D2', kind: 'DESK', x: 16, y: 5, taskId: null, sub: subInfo(hire(s, 'SENIOR', 'test')) };
+    const w = new TaskWorld([dev, tst], 540); w.autoTakeOver = false; w.dispatchEvery = 5;
+    const doc = w.spawnById('doc', 600);  // 문서: 아무도 못 함
+    const bug = w.spawnById('bugfix', 600); // CODE(개발형) > FLASH(둘 다 못 함)
+    w.tick(540);
+    expect(doc.state).toBe('SPAWNED');
+    expect(bug.state).toBe('IN_PROGRESS'); expect(bug.stationId).toBe('D1');
+    const lg = w.spawnById('logging', 600);
+    w.tick(546);
+    expect(lg.stationId).toBe('D2');
+  });
+});
+
 describe('업무 위임', () => {
   const desk = (s: GameState, tier: Parameters<typeof hire>[1], type: Parameters<typeof hire>[2]): { w: TaskWorld; st: Station } => {
     const u = hire(s, tier, type);
@@ -181,9 +209,8 @@ describe('업무 위임', () => {
     w.tick(540 + 10);
     expect(t.state).toBe('IN_PROGRESS');
     w.tick(540 + 41);
-    expect(t.state).toBe('STEP_DONE'); // 다음은 커밋: 책상에서 회수해서 이어간다
-    expect(w.pressStation(st).code).toBe('PICKED');
-    expect(w.pressStation(st).code).toBe('DELEGATED'); // 커밋도 부하가 처리
+    expect(t.state).toBe('IN_PROGRESS'); // 다음 단계(커밋)도 같은 부하가 회수 없이 이어서 처리
+    expect(t.stepIndex).toBe(1);
     w.tick(540 + 41 + 6);
     expect(t.state).toBe('COMPLETED');
     expect(w.stats.completed).toBe(1); expect(w.stats.delegated).toBe(1);

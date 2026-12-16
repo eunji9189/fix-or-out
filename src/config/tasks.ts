@@ -24,7 +24,7 @@ export const STEP_ICON: Record<StepKind, IconName> = {
 /** 업무 유형 (PLAN 8.1 중 고정 시각 업무인 화상회의 제외). dueMul은 파이프라인 길이 보정. */
 export const TASK_TYPES: readonly TaskType[] = [
   { id: 'doc', label: '문서', steps: ['DOC'], value: 10, dueMul: 1, weight: 3, minDay: 1 },
-  { id: 'edu', label: '교육', steps: ['EDU'], value: 5, dueMul: 1.2, weight: 1, minDay: 1 },
+  { id: 'edu', label: '교육', steps: ['EDU'], value: 5, dueMul: 1.2, weight: 3, minDay: 1 },
   { id: 'feature', label: '기능개발', steps: ['CODE', 'COMMIT'], value: 20, dueMul: 1.3, weight: 3, minDay: 1 },
   { id: 'bugfix', label: '버그수정', steps: ['CODE', 'FLASH', 'VEHICLE_TEST', 'COMMIT'], value: 35, dueMul: 2.2, weight: 2, minDay: 2 },
   { id: 'logging', label: '로깅', steps: ['LOGGING', 'VERIFY'], value: 25, dueMul: 1.5, weight: 2, minDay: 3 },

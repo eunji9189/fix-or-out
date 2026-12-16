@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { SPRITES, TILESETS, charFrame, tileIndex, type Facing } from '../config/assets';
 import { RANK_BALANCE, STATION_COUNTS, rankIndex } from '../config/balance';
 import { SLOTS, itemById } from '../config/items';
-import { SUB_TYPE_KO } from '../config/subordinates';
+import { DISPATCHER_POS, SUB_TYPE_KO } from '../config/subordinates';
 import { CHAR_H, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config/constants';
 import type { EventId } from '../config/events';
 import {
@@ -20,7 +20,7 @@ import { BOSS_STEP_MS, BossAI } from '../systems/BossAI';
 import { evaluateDay } from '../systems/EvaluationSystem';
 import { DELTA, applyUnlocks, interactTarget, parseMap, step, type Vec } from '../systems/Grid';
 import { amountMulFor, closeDayEvents, settleDay, targetMulFor } from '../systems/ProgressionSystem';
-import { dueBonusFor, lowMorale, praise, subInfo, toFor } from '../systems/SubordinateSystem';
+import { dispatchEveryFor, dueBonusFor, lowMorale, praise, subInfo, toFor } from '../systems/SubordinateSystem';
 import { equipEffects } from '../systems/WardrobeSystem';
 import { TaskSpawner } from '../systems/TaskSpawner';
 import { lateMinute } from '../systems/EventSystem';
@@ -99,6 +99,7 @@ export class OfficeScene extends Phaser.Scene {
     const stations: Station[] = [];
     let inboxFound = false;
     let deskIdx = 0; // 열린 부하 자리 순서대로 부하가 앉는다
+    const deskSubs = gameState.subs;
     for (let y = 0; y < this.map.h; y++) {
       for (let x = 0; x < this.map.w; x++) {
         const t = this.map.tiles[y][x];
@@ -107,7 +108,7 @@ export class OfficeScene extends Phaser.Scene {
         const kind = STATION_TILES[t];
         if (kind) stations.push({ id: `${kind}-${x}-${y}`, kind, x, y, taskId: null });
         if (t === 'sub_desk') {
-          const u = gameState.subs[deskIdx++];
+          const u = deskSubs[deskIdx++];
           if (u) {
             stations.push({ id: `DESK-${x}-${y}`, kind: 'DESK', x, y, taskId: null, sub: subInfo(u) });
             this.add.sprite(x * TILE_SIZE, y * TILE_SIZE - (CHAR_H - TILE_SIZE), SPRITES.sub.key, charFrame('down', 0)).setOrigin(0).setDepth(y + 0.2);
@@ -124,12 +125,16 @@ export class OfficeScene extends Phaser.Scene {
     const garageLabel = new LabelText(this, 'lbl_garage', 60, 20, GARAGE_TOP * TILE_SIZE + 3, '#fde68a');
     garageLabel.set('차고지');
     garageLabel.image.setDepth(2);
+    if (gameState.dispatcher) {
+      this.add.sprite(DISPATCHER_POS.x * TILE_SIZE, DISPATCHER_POS.y * TILE_SIZE - (CHAR_H - TILE_SIZE), SPRITES.sub.key, charFrame('down', 0)).setOrigin(0).setDepth(DISPATCHER_POS.y + 0.2).setTint(0xfacc15);
+    }
     this.world = new TaskWorld(stations, this.clock.minutes, { ...gameState.resources });
     this.world.vitals = { stamina: gameState.stamina, max: gameState.maxStamina };
     this.world.amountMul = amountMulFor(gameState);
     const fx = equipEffects(gameState);
     this.world.timeGrace = fx.timeGrace;
     this.world.drainMul = 1 - fx.pcStamina;
+    this.world.dispatchEvery = dispatchEveryFor(gameState);
     this.world.autoTakeOver = false; // 상사 NPC가 걸어와서 처리한다
     this.spawner = new TaskSpawner(new RNG(), { ...RANK_BALANCE[gameState.rank], baseDue: RANK_BALANCE[gameState.rank].baseDue * dueBonusFor(gameState) }, this.clock.minutes, gameState.rank);
     this.boss = new BossAI({ ...BOSS_HOME });
@@ -297,7 +302,7 @@ export class OfficeScene extends Phaser.Scene {
 
   // ---- 이동 ----
   private tryStep(dir: Facing): void {
-    const r = step(this.map, this.pos, dir, (x, y) => (x === this.boss.pos.x && y === this.boss.pos.y) || (this.clientHere && x === CLIENT_POS.x && y === CLIENT_POS.y));
+    const r = step(this.map, this.pos, dir, (x, y) => (x === this.boss.pos.x && y === this.boss.pos.y) || (!!gameState.dispatcher && x === DISPATCHER_POS.x && y === DISPATCHER_POS.y) || (this.clientHere && x === CLIENT_POS.x && y === CLIENT_POS.y));
     this.facing = r.facing;
     if (!r.moved) { this.sprite.setFrame(charFrame(this.facing, 0)); return; }
     this.pos = r.pos;

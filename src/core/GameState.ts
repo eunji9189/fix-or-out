@@ -43,6 +43,7 @@ export interface GameState {
   // ---- M6 ----
   subs: Subordinate[]; // 부하직원 (책상 순서대로 앉는다)
   nextSubId: number;
+  dispatcher: { name: string } | null; // 업무 분배 담당 (TO 밖, 지시함 옆에 서 있음)
   owned: string[]; // 산 코스튬
   equipped: Partial<Record<Slot, string>>; // 착용 중 (세트는 상의/하의 두 칸에 같은 id)
   gender: Gender;
@@ -62,7 +63,7 @@ export function newGameState(): GameState {
     day: 1, rank: 'RESEARCHER', reputation: START_REPUTATION, streakDays: 0, bossTrust: START_BOSS_TRUST,
     teamBudget: START_BUDGET, resources: { ...START_RESOURCES }, history: [],
     money: START_MONEY, skillXp: emptySkills(), stamina: START_STAMINA, maxStamina: START_STAMINA, stress: 0,
-    eduDone: 0, reportSuccess: 0, promotionCooldown: 0, subs: [], nextSubId: 1, owned: [], equipped: {}, gender: 'M', playerName: '신입', clientSuccess: 0, execSuccess: 0, lowRepDays: 0, sCount: 0, maxRep: START_REPUTATION, moveBuff: false, today: newToday(),
+    eduDone: 0, reportSuccess: 0, promotionCooldown: 0, subs: [], nextSubId: 1, dispatcher: null, owned: [], equipped: {}, gender: 'M', playerName: '신입', clientSuccess: 0, execSuccess: 0, lowRepDays: 0, sCount: 0, maxRep: START_REPUTATION, moveBuff: false, today: newToday(),
   };
 }
 
