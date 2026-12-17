@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { PROMOTION, RESOURCE_PRICE, UNUSED_RESOURCES, rankIndex, yearOf } from '../config/balance';
-import { DOOR_EVENT_KO, SKILL_KO, doorEvent } from '../config/growth';
+import { DOOR_EVENT_KO, INTELLIGENCE_KO, INTEL_MAX_LEVEL, SKILL_KO, doorEvent } from '../config/growth';
 import { GAME_WIDTH } from '../config/constants';
 import { RANK_KO, RESOURCE_KO } from '../config/text';
 import { InputManager } from '../core/InputManager';
@@ -9,7 +9,7 @@ import { money } from '../core/format';
 import { RESOURCE_KEYS, SKILL_KEYS, type ResourceKey } from '../model/Player';
 import { saveGame } from '../systems/SaveSystem';
 import { toFor } from '../systems/SubordinateSystem';
-import { isBurnout, promotionStatus, skillLevel } from '../systems/ProgressionSystem';
+import { carryCapFor, intelLevel, intelUnlocked, isBurnout, promotionStatus, skillLevel } from '../systems/ProgressionSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 
 type Row = ResourceKey | 'BTN';
@@ -62,65 +62,77 @@ export class PrepScene extends Phaser.Scene {
     this.input2.consumePause();
   }
 
+  /** 테두리 패널 (제목 줄 포함) */
+  private panel(c: ScreenCanvas, x: number, y: number, w: number, h: number, title: string, color: string): void {
+    c.rect(x, y, w, h, '#16233a').rect(x, y, w, 1, color).rect(x, y + h - 1, w, 1, '#334155').rect(x, y, 1, h, '#334155').rect(x + w - 1, y, 1, h, '#334155');
+    c.text(title, x + 6, y + 4, color, 9);
+  }
+
+  private button(c: ScreenCanvas, x: number, y: number, w: number, h: number, label: string, sel: boolean, on: string): void {
+    c.rect(x, y, w, h, sel ? on : '#334155');
+    c.text(`${sel ? '> ' : '   '}${label}`, x + 6, y + Math.floor((h - 11) / 2), '#ffffff');
+  }
+
   private draw(): void {
     const s = gameState;
     const c = this.scr.clear('#1b2a41');
     const total = cartTotal(this.cart);
     const promo = PROMOTION[s.rank];
+    const onBtn = ROWS[this.row] === 'BTN';
     c.text(`${s.day}일차  ${RANK_KO[s.rank]}  ${s.playerName}`, 8, 6, '#facc15', 14);
     c.textRight(`${yearOf(s.day)}년차   08:30 출근 준비`, GAME_WIDTH - 8, 8, '#9ca3af');
-    c.text(`평판 ${Math.round(s.reputation)}/100    진급 연속일 ${s.streakDays}/${promo?.days ?? '-'}    상사 신뢰 ${s.bossTrust}`, 8, 28, '#e5e7eb');
-    c.text(`팀 예산 ${money(s.teamBudget)}`, 8, 44, '#86efac');
-    c.text(`부하 ${s.subs.length}/${toFor(s)}명`, 200, 46, '#a5f3fc', 9);
-    c.textRight(`내 돈 ${money(s.money)}`, GAME_WIDTH - 8, 44, '#86efac');
+    c.text(`평판 ${Math.round(s.reputation)}/100    진급 연속일 ${s.streakDays}/${promo?.days ?? '-'}    상사 신뢰 ${s.bossTrust}`, 8, 26, '#e5e7eb');
 
-    // 왼쪽: 리소스 구매
-    c.rect(8, 62, GAME_WIDTH - 16, 1, '#475569');
-    c.text('리소스', 22, 67, '#9ca3af', 9).text('보유', 130, 67, '#9ca3af', 9).text('구매', 180, 67, '#9ca3af', 9).text('비용', 250, 67, '#9ca3af', 9);
+    // 왼쪽: 팀 예산으로 쓰는 영역 (리소스 구매 + 부하 채용)
+    this.panel(c, 8, 40, 228, 100, `팀 예산 ${money(s.teamBudget)}`, '#86efac');
+    c.textRight(`부하 ${s.subs.length}/${toFor(s)}명`, 230, 44, '#a5f3fc', 9);
+    c.text('리소스', 18, 56, '#9ca3af', 9).text('보유', 98, 56, '#9ca3af', 9).text('구매', 130, 56, '#9ca3af', 9).text('비용', 176, 56, '#9ca3af', 9);
     RESOURCE_KEYS.forEach((k, i) => {
-      const y = 80 + i * 16;
+      const y = 68 + i * 13;
       const sel = ROWS[this.row] === k;
       const dim = UNUSED_RESOURCES.includes(k);
       const col = sel ? '#ffffff' : dim ? '#64748b' : '#cbd5e1';
-      if (sel) c.rect(8, y - 2, 296, 15, '#334155');
-      if (sel) c.text('>', 11, y, '#facc15');
-      c.text(RESOURCE_KO[k], 22, y, col);
-      c.text(String(s.resources[k]), 130, y, col);
-      c.text(`${sel ? '<' : '  '} ${this.cart[k]} ${sel ? '>' : ''}`, 170, y, sel ? '#facc15' : col);
-      c.text(money(this.cart[k] * RESOURCE_PRICE[k]), 250, y, col);
+      if (sel) c.rect(12, y - 2, 220, 13, '#334155');
+      if (sel) c.text('>', 13, y, '#facc15');
+      c.text(RESOURCE_KO[k], 18, y, col);
+      c.text(String(s.resources[k]), 102, y, col);
+      c.text(`${sel ? '<' : '  '} ${this.cart[k]} ${sel ? '>' : ''}`, 122, y, sel ? '#facc15' : col);
+      c.text(money(this.cart[k] * RESOURCE_PRICE[k]), 172, y, col);
     });
+    c.text(`합계 ${money(total)}`, 18, 108, '#e5e7eb', 9);
+    c.textRight(`잔액 ${money(s.teamBudget - total)}`, 230, 108, '#9ca3af', 9);
+    this.button(c, 14, 120, 216, 17, '부하 채용', onBtn && this.btn === 1, '#2563eb');
 
-    // 오른쪽 위: 컨디션과 스킬
-    c.rect(310, 62, 1, 86, '#475569');
-    c.text(`체력 ${Math.round(s.stamina)}/${s.maxStamina}`, 318, 67, s.stamina < 50 ? '#fb923c' : '#e5e7eb', 9);
-    c.text(`스트레스 ${s.stress}${isBurnout(s) ? ' (번아웃)' : ''}`, 318, 79, isBurnout(s) ? '#f87171' : '#e5e7eb', 9);
-    SKILL_KEYS.forEach((k, i) => c.text(`${SKILL_KO[k]} Lv${skillLevel(s.skillXp[k])} (${s.skillXp[k]})`, 318, 94 + i * 12, '#93c5fd', 9));
+    // 오른쪽 위: 스탯 (체력/스트레스/지능 + 스킬)
+    this.panel(c, 244, 40, 228, 62, '스탯', '#93c5fd');
+    c.text(`체력 ${Math.round(s.stamina)}/${s.maxStamina}`, 252, 54, s.stamina < 50 ? '#fb923c' : '#e5e7eb', 9);
+    c.text(`스트레스 ${s.stress}${isBurnout(s) ? ' (번아웃)' : ''}`, 252, 65, isBurnout(s) ? '#f87171' : '#e5e7eb', 9);
+    const il = intelLevel(s.intelXp);
+    if (intelUnlocked(s)) c.text(`${INTELLIGENCE_KO} Lv${il}${il >= INTEL_MAX_LEVEL ? ' MAX' : ''} (${s.intelXp})`, 252, 76, '#c4b5fd', 9).text(`동시에 ${carryCapFor(s)}개 들기`, 252, 87, '#c4b5fd', 9);
+    else c.text(`${INTELLIGENCE_KO} 잠김 (선임연구원부터)`, 252, 76, '#64748b', 9);
+    SKILL_KEYS.forEach((k, i) => c.text(`${SKILL_KO[k]} Lv${skillLevel(s.skillXp[k])} (${s.skillXp[k]})`, 360, 54 + i * 11, '#93c5fd', 9));
 
-    c.rect(8, 148, GAME_WIDTH - 16, 1, '#475569');
-    c.text(`합계 ${money(total)}`, 8, 153, '#e5e7eb');
-    c.text(`잔액 ${money(s.teamBudget - total)}`, 8, 167, '#9ca3af', 9);
-    BTNS.forEach((label, i) => {
-      const sel = ROWS[this.row] === 'BTN' && this.btn === i;
-      c.rect(8 + i * 100, 198, 94, 22, sel ? (i === 0 ? '#16a34a' : '#2563eb') : '#334155');
-      c.text(`${sel ? '> ' : '   '}${label}`, 16 + i * 100, 203, '#ffffff');
-    });
+    // 오른쪽 가운데: 내 돈으로 쓰는 영역 (옷장)
+    this.panel(c, 244, 104, 228, 36, `내 돈 ${money(s.money)}`, '#fcd34d');
+    this.button(c, 250, 120, 216, 17, '옷장', onBtn && this.btn === 2, '#2563eb');
 
-    // 가운데 아래: 오늘 일정
-    c.text('오늘 일정', 140, 153, '#9ca3af', 9);
+    // 왼쪽 아래: 오늘 일정 + 출근하기
+    c.text('오늘 일정', 8, 148, '#9ca3af', 9);
     const plans: string[] = [];
     const de = doorEvent(s.day, rankIndex(s.rank));
     if (de === 'CLIENT') plans.push('10:00 고객사 방문 (찾아온 고객에게 말 걸기)');
     else if (de) plans.push(`10:00 ${DOOR_EVENT_KO[de]} (위쪽 문)`);
     if (rankIndex(s.rank) >= rankIndex('SENIOR')) plans.push('상사 보고 가능 (상사 자리)');
     if (plans.length === 0) plans.push('예정된 일정 없음');
-    plans.forEach((p, i) => c.text(p, 140, 167 + i * 12, '#cbd5e1', 9));
+    plans.forEach((p, i) => c.text(p, 8, 161 + i * 12, '#cbd5e1', 9));
+    this.button(c, 8, 218, 228, 24, '출근하기', onBtn && this.btn === 0, '#16a34a');
 
     // 오른쪽 아래: 다음 진급 조건
     const ps = promotionStatus(s);
     if (ps.next) {
-      c.text(`다음 진급: ${RANK_KO[ps.next]}`, 318, 153, '#facc15', 9);
-      ps.checks.forEach((ck, i) => c.text(`${ck.ok ? 'O' : 'X'} ${ck.label} ${ck.cur !== '-' ? `(${ck.cur})` : ''}`, 318, 167 + i * 12, ck.ok ? '#86efac' : '#94a3b8', 9));
-    } else c.text('최고 직급입니다', 318, 153, '#facc15', 9);
+      c.text(`다음 진급: ${RANK_KO[ps.next]}`, 244, 148, '#facc15', 9);
+      ps.checks.forEach((ck, i) => c.text(`${ck.ok ? 'O' : 'X'} ${ck.label} ${ck.cur !== '-' ? `(${ck.cur})` : ''}`, 244, 161 + i * 11, ck.ok ? '#86efac' : '#94a3b8', 9));
+    } else c.text('최고 직급입니다', 244, 148, '#facc15', 9);
     c.text('위/아래: 선택     좌/우: 수량 조절 / 버튼 고르기     Space: 확인', 8, 254, '#64748b', 9);
     c.refresh();
   }

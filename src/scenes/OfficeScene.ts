@@ -19,7 +19,7 @@ import type { Station, StationKind, Task } from '../model/Task';
 import { BOSS_STEP_MS, BossAI } from '../systems/BossAI';
 import { evaluateDay } from '../systems/EvaluationSystem';
 import { DELTA, VEHICLE_SIZE, applyUnlocks, interactTarget, parseMap, step, type Vec } from '../systems/Grid';
-import { amountMulFor, closeDayEvents, settleDay, targetMulFor } from '../systems/ProgressionSystem';
+import { amountMulFor, carryCapFor, closeDayEvents, settleDay, targetMulFor } from '../systems/ProgressionSystem';
 import { dispatchEveryFor, dueBonusFor, lowMorale, praise, subInfo, toFor } from '../systems/SubordinateSystem';
 import { equipEffects, outfitItems } from '../systems/WardrobeSystem';
 import { TaskSpawner } from '../systems/TaskSpawner';
@@ -144,6 +144,7 @@ export class OfficeScene extends Phaser.Scene {
     this.world.timeGrace = fx.timeGrace;
     this.world.drainMul = 1 - fx.pcStamina;
     this.world.dispatchEvery = dispatchEveryFor(gameState);
+    this.world.handCap = carryCapFor(gameState);
     this.world.autoTakeOver = false; // 상사 NPC가 걸어와서 처리한다
     this.spawner = new TaskSpawner(new RNG(), { ...RANK_BALANCE[gameState.rank], baseDue: RANK_BALANCE[gameState.rank].baseDue * dueBonusFor(gameState) }, this.clock.minutes, gameState.rank);
     this.boss = new BossAI({ ...BOSS_HOME });
@@ -418,7 +419,7 @@ export class OfficeScene extends Phaser.Scene {
     if (!t) return;
     if (t.tile === 'inbox') { this.report(this.world.pressInbox(), time); return; }
     const st = this.targetStation();
-    if (st?.kind === 'DESK' && !this.world.carried && !this.world.taskAt(st)) { this.praiseSub(st, time); return; } // 맡길 게 없으면 칭찬
+    if (st?.kind === 'DESK' && this.world.hand.length === 0 && !this.world.taskAt(st)) { this.praiseSub(st, time); return; } // 맡길 게 없으면 칭찬
     if (st) { this.report(this.world.pressStation(st), time); return; }
     if (t.tile === 'sub_desk') { this.showToast('빈 자리입니다 (출근 준비 화면에서 채용)', time); return; }
     if (t.tile === 'coffee') { this.drinkCoffee(time); return; }
@@ -479,10 +480,10 @@ export class OfficeScene extends Phaser.Scene {
   private report(r: ActionResult, time: number): void {
     const label = r.task?.label ?? '';
     const MSG: Partial<Record<ActionResult['code'], string>> = {
-      TOOK: `업무 수락: ${label}`, PLACED: `${label} 올려둠`, STARTED: `${label} 작업 시작`, PICKED: `${label} 회수`,
+      TOOK: `업무 수락: ${label}`, PLACED: `${label} 올려둠`, STARTED: `${label} 작업 시작`, PICKED: `${label} 회수`, SWAPPED: `${label} 회수, 들고 있던 업무를 올려둠`,
       DELEGATED: `${label} 위임`, SUB_CANT: '이 부하는 이 단계를 처리할 수 없습니다',
       COMPLETED: `${label} 완료! +${r.task?.score ?? 0}`, WRONG_STATION: '이 단계에 맞는 장소가 아닙니다', STATION_BUSY: '이미 사용 중입니다',
-      HANDS_FULL: '이미 업무를 들고 있습니다', INBOX_EMPTY: '지시함이 비었습니다', WORKING: '진행 중입니다',
+      HANDS_FULL: this.world.handCap > 1 ? `더 이상 들 수 없습니다 (최대 ${this.world.handCap}개)` : '이미 업무를 들고 있습니다', INBOX_EMPTY: '지시함이 비었습니다', WORKING: '진행 중입니다',
       WRONG_KEY: '틀렸어요! 화면에 나온 키를 누르세요', NO_RESOURCE: `${r.need ? RESOURCE_KO[r.need] : '리소스'} 부족`,
     };
     const m = MSG[r.code];
@@ -512,8 +513,7 @@ export class OfficeScene extends Phaser.Scene {
       b.bubble(x, y, t, done ? t.stepIndex + 1 : t.stepIndex, w.dueRatio(t), w.dueZone(t), done, blink);
       if (t.state === 'IN_PROGRESS') b.bar(x, s.y * CELL + size - 4, w.stepProgress(t), 0x3b82f6);
     }
-    const c = w.carried;
-    if (c) b.bubble(this.sprite.x + 1, this.sprite.y - BUBBLE_W - 1, c, c.stepIndex, w.dueRatio(c), w.dueZone(c), false, blink);
+    w.hand.forEach((c, i) => b.bubble(this.sprite.x + 1 + i * (BUBBLE_W + 2), this.sprite.y - BUBBLE_W - 1, c, c.stepIndex, w.dueRatio(c), w.dueZone(c), false, blink));
     b.end();
   }
 

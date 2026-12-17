@@ -3,7 +3,7 @@ import {
   DAYS_PER_MONTH, GRADE_BONUS, PROMOTION, SALARY, nextRank, rankIndex, yearOf, type Grade, type Rank,
 } from '../config/balance';
 import {
-  BURNOUT_STRESS, BURNOUT_TARGET_MUL, EDU_XP, SKILL_LEVEL_XP, SKILL_MAX_LEVEL, SKILL_SPEED_PER_LEVEL, STEP_SKILL,
+  BURNOUT_STRESS, BURNOUT_TARGET_MUL, EDU_XP, INTEL_LEVEL_XP, INTEL_MAX_LEVEL, INTEL_XP_PER_TASK, INTELLIGENCE_MIN_RANK_IDX, SKILL_LEVEL_XP, SKILL_MAX_LEVEL, SKILL_SPEED_PER_LEVEL, STEP_SKILL,
   STRESS_PER_TAKEN, XP_PER_VALUE, doorEvent,
 } from '../config/growth';
 import { applyDayResult, type GameState } from '../core/GameState';
@@ -19,6 +19,23 @@ export function skillLevel(xp: number): number {
   let lv = 0;
   SKILL_LEVEL_XP.forEach((need, i) => { if (xp >= need) lv = i; });
   return Math.min(SKILL_MAX_LEVEL, lv);
+}
+
+// ---- 지능 ----
+export function intelLevel(xp: number): number {
+  let lv = 0;
+  INTEL_LEVEL_XP.forEach((need, i) => { if (xp >= need) lv = i; });
+  return Math.min(INTEL_MAX_LEVEL, lv);
+}
+/** 지능 스탯은 선임연구원부터 올릴 수 있고 효과가 있다 */
+export const intelUnlocked = (s: GameState): boolean => rankIndex(s.rank) >= INTELLIGENCE_MIN_RANK_IDX;
+/** 한 번에 들 수 있는 업무 수: 1개 + 지능 레벨 (선임 미만은 1개) */
+export const carryCapFor = (s: GameState): number => (intelUnlocked(s) ? 1 + intelLevel(s.intelXp) : 1);
+/** 지능 XP를 더하고 레벨이 올랐는지 돌려준다 */
+export function addIntelXp(s: GameState, n: number): boolean {
+  const before = intelLevel(s.intelXp);
+  s.intelXp += n;
+  return intelLevel(s.intelXp) > before;
 }
 
 /** 스킬 레벨이 높을수록 해당 단계의 작업량이 줄어든다 (EDU는 영향 없음) */
@@ -142,6 +159,8 @@ export function closeDayEvents(s: GameState): { missedMeeting: boolean } {
 
 export interface Settlement {
   skillGains: Partial<Skills>;
+  intelGain: number;
+  intelUp: boolean;
   levelUps: SkillKey[];
   salary: { amount: number; pct: number } | null;
   eduDone: number; // 오늘 이수한 교육 업무 수
@@ -175,11 +194,13 @@ export function settleDay(
   const gains = skillXpFromTasks(world.tasks);
   if (eduDone > 0) { const k = lowestSkill(s.skillXp); gains[k] = (gains[k] ?? 0) + EDU_XP * eduDone; }
   const levelUps = addSkillXp(s, gains);
+  const intelGain = intelUnlocked(s) ? world.tasks.filter((t) => t.state === 'COMPLETED').length * INTEL_XP_PER_TASK : 0;
+  const intelUp = intelGain > 0 && addIntelXp(s, intelGain);
 
   let salary: Settlement['salary'] = null;
   if (r.day % DAYS_PER_MONTH === 0) { salary = monthlyPay(r.rank, s.history); s.money += salary.amount; }
   const st: Settlement = {
-    skillGains: gains, levelUps, salary, eduDone, missedMeeting,
+    skillGains: gains, levelUps, intelGain, intelUp, salary, eduDone, missedMeeting,
     delegated: world.stats?.delegated ?? 0, budget: budgetPayout(r.rank, r.grade),
   };
   r.settle = st;

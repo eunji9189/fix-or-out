@@ -55,6 +55,7 @@ export interface GameState {
   sCount: number; // S등급 횟수 (회차 기록)
   maxRep: number; // 최고 평판
   moveBuff: boolean; // 운동 효과: 이 날 이동 속도 +5%
+  intelXp: number; // 지능 누적 XP (자기계발)
   today: TodayFlags;
 }
 
@@ -63,7 +64,7 @@ export function newGameState(): GameState {
     day: 1, rank: 'RESEARCHER', reputation: START_REPUTATION, streakDays: 0, bossTrust: START_BOSS_TRUST,
     teamBudget: START_BUDGET, resources: { ...START_RESOURCES }, history: [],
     money: START_MONEY, skillXp: emptySkills(), stamina: START_STAMINA, maxStamina: START_STAMINA, stress: 0,
-    eduDone: 0, reportSuccess: 0, promotionCooldown: 0, subs: [], nextSubId: 1, dispatcher: null, owned: [], equipped: {}, gender: 'M', playerName: '신입', clientSuccess: 0, execSuccess: 0, lowRepDays: 0, sCount: 0, maxRep: START_REPUTATION, moveBuff: false, today: newToday(),
+    eduDone: 0, reportSuccess: 0, promotionCooldown: 0, subs: [], nextSubId: 1, dispatcher: null, owned: [], equipped: {}, gender: 'M', playerName: '신입', clientSuccess: 0, execSuccess: 0, lowRepDays: 0, sCount: 0, maxRep: START_REPUTATION, moveBuff: false, intelXp: 0, today: newToday(),
   };
 }
 

@@ -49,6 +49,28 @@ describe('팀 예산: 전날 등급 연동', () => {
     expect(r.grade).toBe('D');
     expect(st.budget.amount).toBe(0);
   });
+  it('완료한 업무 수만큼 지능 XP가 쌓인다 (선임연구원부터)', () => {
+    const run = (rank: 'RESEARCHER' | 'SENIOR') => {
+      const s = newGameState(); s.rank = rank;
+      const w = new TaskWorld([], 540);
+      for (let i = 0; i < 3; i++) w.spawnById('doc', 100).state = 'COMPLETED';
+      const r = evaluateDay({ day: 1, rank, world: w, reputation: 50, streakDays: 0 });
+      return { s, st: settleDay(s, r, w) };
+    };
+    const a = run('SENIOR'); expect(a.s.intelXp).toBe(3); expect(a.st.intelGain).toBe(3);
+    expect(run('RESEARCHER').s.intelXp).toBe(0);
+  });
+});
+
+describe('업무 분배 담당: 컴퓨터로도 나눠 준다', () => {
+  it('부하가 못 하는 PC 단계 업무는 비어 있는 컴퓨터에 올려 둔다', () => {
+    const pc: Station = { id: 'pc1', kind: 'PC', x: 0, y: 0, taskId: null };
+    const w = new TaskWorld([pc], 540); w.dispatchEvery = 10; w.autoTakeOver = false;
+    const t = w.spawnById('doc', 1000);
+    w.tick(540 + 10);
+    expect(t.state).toBe('AT_STATION'); expect(pc.taskId).toBe(t.id); expect(w.inbox()).toHaveLength(0);
+    const t2 = w.spawnById('doc', 1000); w.tick(540 + 20); expect(t2.state).toBe('SPAWNED'); // 빈 컴퓨터가 없다
+  });
 });
 
 describe('부하 채용: TO와 도입비', () => {

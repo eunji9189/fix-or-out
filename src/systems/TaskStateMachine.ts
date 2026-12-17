@@ -8,7 +8,7 @@ import type { ResourceKey, Resources } from '../model/Player';
 import type { Station, StepDef, StepKind, Task, TaskType } from '../model/Task';
 
 export type ActionCode =
-  | 'TOOK' | 'PLACED' | 'STARTED' | 'WORKED' | 'PICKED' | 'COMPLETED'
+  | 'TOOK' | 'PLACED' | 'STARTED' | 'WORKED' | 'PICKED' | 'SWAPPED' | 'COMPLETED'
   | 'WRONG_KEY' | 'DELEGATED' | 'SUB_CANT' | 'WRONG_STATION' | 'NO_RESOURCE' | 'STATION_BUSY' | 'HANDS_FULL' | 'INBOX_EMPTY' | 'WORKING' | 'NOTHING';
 export interface ActionResult { code: ActionCode; task?: Task; need?: ResourceKey }
 export interface WorldEvent { type: 'STEP_DONE' | 'ESCALATED' | 'TAKEN_OVER' | 'DISPATCHED'; task: Task }
@@ -19,7 +19,13 @@ const ACTIVE = new Set(['SPAWNED', 'CARRIED', 'AT_STATION', 'IN_PROGRESS', 'STEP
 /** 업무(Task) 상태 머신 + 스테이션 점유를 관리한다 (PLAN 8.2). 화면/입력과 무관한 순수 로직. */
 export class TaskWorld {
   tasks: Task[] = [];
-  carried: Task | null = null;
+  /** 들고 있는 업무들 (앞쪽이 먼저 든 것) */
+  hand: Task[] = [];
+  /** 한 번에 들 수 있는 업무 수 (지능 스탯: 선임연구원부터 2) */
+  handCap = 1;
+  /** 가장 먼저 든 업무 (호환용). 대입하면 손을 그 업무 하나로 바꾼다 */
+  get carried(): Task | null { return this.hand[0] ?? null; }
+  set carried(t: Task | null) { this.hand = t ? [t] : []; }
   now: number;
   private nextId = 1;
   stats = { completed: 0, taken: 0, score: 0, penalty: 0, delegated: 0 };
@@ -91,11 +97,11 @@ export class TaskWorld {
   // ---- 플레이어 행동 ----
   /** 지시함에서 가장 급한 업무를 집어 든다 */
   pressInbox(): ActionResult {
-    if (this.carried) return { code: 'HANDS_FULL' };
+    if (this.hand.length >= this.handCap) return { code: 'HANDS_FULL' };
     const t = this.inbox()[0];
     if (!t) return { code: 'INBOX_EMPTY' };
     t.state = 'CARRIED';
-    this.carried = t;
+    this.hand.push(t);
     return { code: 'TOOK', task: t };
   }
 
@@ -103,8 +109,15 @@ export class TaskWorld {
   pressStation(s: Station): ActionResult {
     const t = this.taskAt(s);
     if (!t) {
-      if (!this.carried) return { code: 'NOTHING' };
-      return this.place(this.carried, s);
+      if (this.hand.length === 0) return { code: 'NOTHING' };
+      // 들고 있는 것 중 이 스테이션에 올릴 수 있는 업무를 먼저 든 순서로 올린다
+      let fail: ActionResult | null = null;
+      for (const h of this.hand) {
+        const why = this.cantPlace(h, s);
+        if (!why) return this.place(h, s);
+        fail ??= why;
+      }
+      return fail!;
     }
     switch (t.state) {
       case 'AT_STATION': return this.startWork(t);
@@ -181,6 +194,18 @@ export class TaskWorld {
   }
 
   // ---- 내부 ----
+  /** 이 업무를 이 스테이션에 올릴 수 없으면 그 이유(결과 코드), 올릴 수 있으면 null */
+  private cantPlace(t: Task, s: Station): ActionResult | null {
+    const kind = t.steps[t.stepIndex];
+    if (s.kind === 'DESK') { if (!s.sub || !s.sub.handles(kind)) return { code: 'SUB_CANT', task: t }; }
+    else if (this.stepDef(t).station !== s.kind) return { code: 'WRONG_STATION', task: t };
+    const need = STEP_RESOURCE[kind];
+    if (need && this.resources[need] < 1) return { code: 'NO_RESOURCE', task: t, need };
+    return null;
+  }
+
+  private drop(t: Task): void { this.hand = this.hand.filter((x) => x !== t); }
+
   private place(t: Task, s: Station): ActionResult {
     if (s.kind === 'DESK') return this.delegate(t, s);
     const d = this.stepDef(t);
@@ -190,7 +215,7 @@ export class TaskWorld {
     if (need) this.resources[need] -= 1;
     t.state = 'AT_STATION'; t.stationId = s.id; t.progress = 0; t.stepDoneAt = null;
     s.taskId = t.id;
-    this.carried = null;
+    this.drop(t);
     if (d.mode === 'auto') t.state = 'IN_PROGRESS';
     else if (d.mode === 'instant') {
       const r = this.checkStepDone(t, s, true) ?? { code: 'PLACED', task: t };
@@ -207,7 +232,7 @@ export class TaskWorld {
     if (need) this.resources[need] -= 1;
     t.state = 'IN_PROGRESS'; t.stationId = s.id; t.progress = 0; t.stepDoneAt = null;
     s.taskId = t.id;
-    this.carried = null;
+    this.drop(t);
     return { code: 'DELEGATED', task: t };
   }
 
@@ -221,9 +246,23 @@ export class TaskWorld {
       t.state = 'IN_PROGRESS'; t.stationId = d.id; t.progress = 0; t.stepDoneAt = null;
       d.taskId = t.id;
     };
+    // 비어 있는 컴퓨터(PC): 올리면 바로 끝나는(instant) 단계는 손에 쥐어야 하므로 제외
+    const idlePc = (kind: StepKind): Station | undefined =>
+      STEP_DEFS[kind].station === 'PC' && STEP_DEFS[kind].mode !== 'instant' ? this.stations.find((x) => x.kind === 'PC' && x.taskId === null) : undefined;
+    const toPc = (t: Task, pc: Station): void => {
+      const need = STEP_RESOURCE[t.steps[t.stepIndex]];
+      if (need) this.resources[need] -= 1;
+      t.state = this.stepDef(t).mode === 'auto' ? 'IN_PROGRESS' : 'AT_STATION';
+      t.stationId = pc.id; t.progress = 0; t.stepDoneAt = null;
+      pc.taskId = t.id;
+    };
     for (const t of this.inbox()) {
-      const d = idle(t.steps[t.stepIndex]);
-      if (d && canPay(t.steps[t.stepIndex])) { go(t, d); return t; }
+      const kind = t.steps[t.stepIndex];
+      if (!canPay(kind)) continue;
+      const d = idle(kind);
+      if (d) { go(t, d); return t; } // 부하가 처리할 수 있으면 부하에게
+      const pc = idlePc(kind);
+      if (pc) { toPc(t, pc); return t; } // 아니면 비어 있는 컴퓨터에 올려 둔다
     }
     for (const s of this.stations) {
       const t = s.kind === 'DESK' ? this.taskAt(s) : undefined;
@@ -271,14 +310,22 @@ export class TaskWorld {
   }
 
   private pickUp(t: Task, s: Station): ActionResult {
-    if (this.carried) return { code: 'HANDS_FULL' };
+    if (this.hand.length >= this.handCap) {
+      // 손이 가득 찼으면 들고 있는 업무 중 이 자리에 올릴 수 있는 것과 맞바꾼다 (끝난 업무가 자리를 막아 멈추는 것 방지)
+      const h = this.hand.find((x) => !this.cantPlace(x, s));
+      if (!h) return { code: 'HANDS_FULL' };
+      this.drop(h);
+      this.pickUp(t, s);
+      this.place(h, s);
+      return { code: 'SWAPPED', task: t };
+    }
     if (s.kind === 'BUILD' && t.steps[t.stepIndex] === 'FLASH' && t.stepDoneAt !== null) {
       const late = this.now - t.stepDoneAt - BUILD_GRACE_MIN; // 빌드 늦게 회수 → 품질 하락
       if (late > 0) t.quality = Math.max(MIN_QUALITY, t.quality - late * BUILD_DECAY_PER_MIN);
     }
     s.taskId = null; t.stationId = null; t.stepIndex += 1; t.progress = 0; t.stepDoneAt = null;
     t.state = 'CARRIED';
-    this.carried = t;
+    this.hand.push(t);
     return { code: 'PICKED', task: t };
   }
 
@@ -297,7 +344,7 @@ export class TaskWorld {
     for (const t of [...this.active]) {
       const s = this.stations.find((x) => x.id === t.stationId);
       if (s) s.taskId = null;
-      if (this.carried === t) this.carried = null;
+      this.drop(t);
       t.stationId = null; t.typeKey = null; t.state = 'COMPLETED'; t.stepIndex = t.steps.length - 1;
       t.score = Math.round(t.value * t.quality * TIME_MULT.early);
       this.stats.completed += 1; this.stats.score += t.score; n += 1;
@@ -311,7 +358,7 @@ export class TaskWorld {
   /** 상사가 대신 처리. 감점 = 업무 가치 */
   takeOver(t: Task): void {
     t.state = 'ESCALATED';
-    if (this.carried === t) this.carried = null;
+    this.drop(t);
     const s = this.stations.find((x) => x.id === t.stationId);
     if (s) s.taskId = null;
     t.stationId = null;
