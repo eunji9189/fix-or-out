@@ -85,6 +85,20 @@ describe('BossAI', () => {
     expect(t.state).toBe('TAKEN_OVER'); expect(w.stats.penalty).toBe(10);
     expect(boss.state).toBe('AT_DESK'); expect(boss.pos).toEqual(BOSS_HOME);
   });
+  it('게이지가 0이 되기 전에 미리 출발해서, 0이 되는 순간(due)에 가져간다', () => {
+    const w = mkWorld(); const t = w.spawnById('doc', 40); // due = 540+40
+    const boss = new BossAI(BOSS_HOME, 100, 300);
+    let took = -1, left = -1;
+    for (let ms = 0; ms < 40000 && took < 0; ms += 40) {
+      w.tick(540 + ms / 200); // 게임 1분 = 0.2초
+      for (const e of boss.update(40, { map, world: w, playerPos: OFFICE_START, locate: (x) => (x.state === 'SPAWNED' ? INBOX : null) })) {
+        if (e.type === 'COMING' && left < 0) left = w.now;
+        if (e.type === 'TOOK') took = w.now;
+      }
+    }
+    expect(left).toBeGreaterThanOrEqual(540); expect(left).toBeLessThan(t.dueAt); // due 전에 출발
+    expect(took).toBeGreaterThanOrEqual(t.dueAt); expect(took).toBeLessThanOrEqual(t.dueAt + 3); // due 직후(0.6초 이내) 바로
+  });
   it('도착 전에 플레이어가 끝내면 CANCELED 후 되돌아간다 (마지막 기회)', () => {
     const w = mkWorld(); const t = w.spawnById('doc', 10); w.tick(540 + 11);
     const boss = new BossAI(BOSS_HOME, 100, 300);

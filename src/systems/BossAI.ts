@@ -1,4 +1,5 @@
 import type { Facing } from '../config/assets';
+import { GAME_MIN_PER_SEC } from '../core/GameClock';
 import type { Task } from '../model/Task';
 import { DELTA, type GridMap, type Vec } from './Grid';
 import { findPath, neighborsOf } from './Pathfinding';
@@ -39,8 +40,14 @@ export class BossAI {
   update(dtMs: number, d: BossDeps): BossEvent[] {
     const ev: BossEvent[] = [];
     if (this.state === 'WORKING') {
+      if (this.target && !d.world.isActive(this.target)) { // 처리 직전에 플레이어가 끝냈다
+        ev.push({ type: 'CANCELED', task: this.target });
+        this.target = null; this.state = 'RETURNING'; this.acc = 0;
+        return ev;
+      }
       this.workLeft -= dtMs;
-      if (this.workLeft <= 0 && this.target) {
+      // 게이지가 다 줄어들(due) 때까지는 업무 옆에서 기다린다
+      if (this.workLeft <= 0 && this.target && this.target.escalated) {
         d.world.takeOver(this.target);
         ev.push({ type: 'TOOK', task: this.target });
         this.target = null;
@@ -51,12 +58,12 @@ export class BossAI {
     }
 
     // 목표가 사라졌다면(플레이어가 완료) 취소하고 다음 목표를 찾는다
-    if (this.target && !(this.target.escalated && d.world.isActive(this.target))) {
+    if (this.target && !d.world.isActive(this.target)) {
       ev.push({ type: 'CANCELED', task: this.target });
       this.target = null;
     }
     if (!this.target) {
-      const next = d.world.escalated()[0];
+      const next = this.pickTarget(d);
       if (next) { this.target = next; this.state = 'WALKING'; this.acc = 0; ev.push({ type: 'COMING', task: next }); }
       else if (this.state === 'WALKING') this.state = 'RETURNING';
     }
@@ -80,6 +87,27 @@ export class BossAI {
       this.moveAlong(findPath(d.map, this.pos, [this.home], blocked));
     }
     return ev;
+  }
+
+  /**
+   * 마감된 업무, 또는 지금 출발해야 게이지가 0이 되는 순간에 도착하는 업무 중 가장 급한 것.
+   * 이동 시간(+처리 시간)만큼 미리 출발해서, 게이지가 다 줄어들면 바로 가져간다.
+   */
+  private pickTarget(d: BossDeps): Task | null {
+    const w = d.world;
+    const due = w.escalated()[0];
+    if (due) return due;
+    const maxLead = 60; // 이보다 먼 미래의 업무는 길찾기도 하지 않는다 (게임 분)
+    const soon = w.active.filter((t) => t.dueAt - w.now <= maxLead).sort((a, b) => a.dueAt - b.dueAt);
+    for (const t of soon) {
+      const loc = d.locate(t);
+      if (!loc) continue;
+      const path = findPath(d.map, this.pos, neighborsOf(d.map, loc));
+      if (!path) continue;
+      const lead = (((path.length + 2) * this.stepMs + this.workMs) / 1000) * GAME_MIN_PER_SEC;
+      if (w.now >= t.dueAt - lead) return t;
+    }
+    return null;
   }
 
   private moveAlong(path: Vec[] | null): void {
