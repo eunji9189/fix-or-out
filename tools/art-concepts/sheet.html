@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Fix or Out 캐릭터 시트 (게임 생성기)</title>
+<style>body{background:#2a2a33;color:#eee;font-family:sans-serif;margin:12px} canvas{image-rendering:pixelated}</style>
+<p>src/core/PixelArt.ts drawChar 결과: 머리별 정면 / 왼쪽 / 오른쪽 / 뒤 (서 있기 + 걷기 2프레임)</p>
+<canvas id="c"></canvas>
+<script type="module">
+import { HAIRS } from '../../src/core/HairArt';
+import { LOOKS, drawCharFrame } from '../../src/core/PixelArt';
+const ids = Object.keys(HAIRS), s = 3, cw = 26, ch = 34;
+const cv = document.getElementById('c'); cv.width = 12 * cw * s + 110; cv.height = ids.length * ch * s;
+const ctx = cv.getContext('2d');
+ids.forEach((id, row) => {
+  ctx.fillStyle = row % 2 ? '#d2c0ad' : '#e8d7c5'; ctx.fillRect(0, row * ch * s, cv.width, ch * s);
+  ctx.fillStyle = '#231d1a'; ctx.font = '12px sans-serif'; ctx.fillText(id, 4, row * ch * s + 16);
+  const look = id.startsWith('npc_') ? Object.values(LOOKS).find((l) => l.hairId === id) : { ...LOOKS[id.startsWith('m_') || id === 'hair_twoblock' || id === 'hair_regent' ? 'playerM' : 'playerF'], hairId: id };
+  ['down', 'left', 'right', 'up'].forEach((f, fi) => [0, 1, 2].forEach((fr) => drawCharFrame(ctx, look, f, fr, 110 + (fi * 3 + fr) * cw * s, row * ch * s + s, s)));
+});
+</script>
