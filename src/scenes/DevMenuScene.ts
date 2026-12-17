@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { OUT_DAYS, RANKS } from '../config/balance';
 import { GAME_WIDTH } from '../config/constants';
 import { RANK_KO } from '../config/text';
+import { devAccess } from '../core/DevAccess';
 import { gameState, startDevRun } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
@@ -26,6 +27,7 @@ export class DevMenuScene extends Phaser.Scene {
   constructor() { super('DevMenu'); }
 
   create(): void {
+    if (!devAccess()) { this.scene.start('Title'); return; } // 개발용 계정이 아니면 들어올 수 없다
     this.row = 0;
     this.lastNav = -Infinity;
     this.controls = new InputManager(this);

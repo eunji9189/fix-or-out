@@ -2,6 +2,7 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { rankIndex, type Rank } from '../config/balance';
 import type { GameState } from '../core/GameState';
+import { setDevAccount } from '../core/DevAccess';
 import { RANKS } from '../config/balance';
 import { clearSave, deserialize, serialize, loadSavedAt, saveGameRaw, type HallRecord } from './SaveSystem';
 
@@ -31,9 +32,9 @@ export async function initCloud(): Promise<void> {
   const c = sb();
   if (!c) return;
   const { data } = await c.auth.getSession();
-  account = toAccount(data.session);
+  account = toAccount(data.session); setDevAccount(account?.email ?? null);
   c.auth.onAuthStateChange((_e, session) => {
-    account = toAccount(session);
+    account = toAccount(session); setDevAccount(account?.email ?? null);
     listeners.forEach((fn) => fn(account));
   });
   listeners.forEach((fn) => fn(account));

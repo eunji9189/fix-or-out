@@ -12,6 +12,7 @@ import { artRect, BOSS_SEAT } from '../config/maps/officeArt';
 import { BOSS_HOME, CLIENT_POS, GARAGE_TOP, OFFICE_CELL_SIZE, officeMapForStaff, OFFICE_START, OVERFLOW_DESKS } from '../config/maps/office';
 import { RANK_KO, RESOURCE_KO, TILE_KO } from '../config/text';
 import { GameClock, formatClock } from '../core/GameClock';
+import { devAccess } from '../core/DevAccess';
 import { gameState, isDevRun } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { LabelText } from '../core/LabelText';
@@ -38,9 +39,9 @@ const BOSS_SEATED_HEIGHT = 21;
 const spriteAt = ({ x, y }: Vec): Vec => ({ x: x * CELL + (CELL - CHAR_W) / 2, y: (y + 1) * CELL - CHAR_H });
 const CLIENT_ITEMS = ['회의실에서 상담하기', '차고지에서 차량 시연하기', '잠시 후에 하기'] as const;
 const STATION_TILES: Partial<Record<string, StationKind>> = { pc: 'PC', build: 'BUILD', car: 'VEHICLE' };
-const DEV = import.meta.env.DEV;
-const PAUSE_ITEMS = DEV ? ['계속하기', '게임 방법', '퇴근하기', '[개발용] 모든 업무 완료하고 퇴근'] : ['계속하기', '게임 방법', '퇴근하기'];
-const DEV_RUN_PAUSE_ITEMS = [...PAUSE_ITEMS, '타이틀로 돌아가기'];
+const BASE_PAUSE_ITEMS = ['계속하기', '게임 방법', '퇴근하기'];
+const DEV_PAUSE_ITEMS = [...BASE_PAUSE_ITEMS, '[개발용] 모든 업무 완료하고 퇴근'];
+const DEV_RUN_PAUSE_ITEMS = [...DEV_PAUSE_ITEMS, '타이틀로 돌아가기'];
 
 /** 근무 화면: 이동(M1) + 업무 루프(M2) + 하루 루프(M3: 상사 AI, 일시정지, 퇴근) + 성장(M5: 체력/커피, 회의/보고 이벤트, 직급별 시설) */
 export class OfficeScene extends Phaser.Scene {
@@ -250,7 +251,7 @@ export class OfficeScene extends Phaser.Scene {
   // ---- 일시정지 / 퇴근 ----
   private openPause(): void { this.paused = true; this.pauseRow = 0; this.drawPause(); this.pauseScr.image.setVisible(true); }
   private closePause(): void { this.paused = false; this.pauseScr.image.setVisible(false); }
-  private pauseItems(): string[] { return isDevRun() ? DEV_RUN_PAUSE_ITEMS : PAUSE_ITEMS; }
+  private pauseItems(): string[] { return isDevRun() ? DEV_RUN_PAUSE_ITEMS : devAccess() ? DEV_PAUSE_ITEMS : BASE_PAUSE_ITEMS; }
 
   private updatePause(time: number): void {
     const dir = this.input2.pollMove(time);

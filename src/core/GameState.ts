@@ -1,3 +1,4 @@
+import { devAccess } from './DevAccess';
 import type { OfficeThemeId } from '../config/officeThemes';
 import {
   RESOURCE_PRICE, START_BOSS_TRUST, START_BUDGET, START_MONEY, START_REPUTATION, START_RESOURCES, type Rank,
@@ -76,7 +77,7 @@ export const gameState: GameState = newGameState();
 export const resetGameState = (): void => { Object.assign(gameState, newGameState()); };
 
 let devRun = false;
-export const isDevRun = (): boolean => import.meta.env.DEV && devRun;
+export const isDevRun = (): boolean => devAccess() && devRun;
 
 export function startDevRun(rank: Rank): void {
   devRun = true;

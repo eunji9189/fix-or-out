@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { RANK_KO } from '../config/text';
+import { devAccess } from '../core/DevAccess';
 import { endDevRun, gameState, resetGameState } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { HALL_TOP, clearCloudSave, cloudEnabled, currentAccount, fetchTop10, pullSaveIfNewer } from '../systems/CloudSystem';
@@ -9,8 +10,6 @@ import { openAccountPanel } from '../ui/AccountPanel';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 
 const NAV_MS = 130;
-const DEV = import.meta.env.DEV;
-const MENU_ROWS = DEV ? 5 : 4;
 
 /** 타이틀: 새 게임 / 이어하기 / 명예의 전당 */
 export class TitleScene extends Phaser.Scene {
@@ -35,12 +34,10 @@ export class TitleScene extends Phaser.Scene {
     void this.syncCloud();
     this.input2 = new InputManager(this);
     this.scr = new ScreenCanvas(this, 'scr_title');
-    if (DEV) {
-      this.add.zone(150, 192, 180, 19).setOrigin(0).setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => {
-          if (!this.hall && !this.confirmNew && !this.panelOpen) this.scene.start('DevMenu');
-        });
-    }
+    this.add.zone(150, 192, 180, 19).setOrigin(0).setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => {
+        if (devAccess() && !this.hall && !this.confirmNew && !this.panelOpen) this.scene.start('DevMenu');
+      });
     this.draw();
   }
 
@@ -55,7 +52,7 @@ export class TitleScene extends Phaser.Scene {
     const dir = this.input2.pollMove(time);
     if (!this.hall && !this.confirmNew && (dir === 'up' || dir === 'down') && time - this.lastNav >= NAV_MS) {
       this.lastNav = time;
-      this.row = (this.row + (dir === 'down' ? 1 : MENU_ROWS - 1)) % MENU_ROWS;
+      this.row = (this.row + (dir === 'down' ? 1 : this.menuRows() - 1)) % this.menuRows();
       this.draw();
     }
     const esc = this.input2.consumePause();
@@ -71,8 +68,11 @@ export class TitleScene extends Phaser.Scene {
     else if (this.row === 3) {
       this.panelOpen = true;
       openAccountPanel(() => { this.panelOpen = false; this.canContinue = hasSave(); this.input2.consumeAction(); this.input2.consumePause(); void this.syncCloud(); this.draw(); });
-    } else if (DEV) this.scene.start('DevMenu');
+    } else if (devAccess()) this.scene.start('DevMenu');
   }
+
+  /** 개발용 계정으로 로그인했을 때만 '개발용 바로가기' 줄이 더 있다 */
+  private menuRows(): number { return devAccess() ? 5 : 4; }
 
   private openHall(): void {
     this.hall = true; this.cloudHall = null;
@@ -105,12 +105,13 @@ export class TitleScene extends Phaser.Scene {
     c.textCenter('고치거나, 나가거나', 76, '#9ca3af', 9);
     const acc = currentAccount();
     const items = ['새 게임', this.canContinue ? '이어하기' : '이어하기 (세이브 없음)', '명예의 전당', acc ? '내 계정' : '로그인 / 가입 (이메일)'];
-    if (DEV) items.push('개발용 바로가기');
+    if (devAccess()) items.push('개발용 바로가기');
+    this.row = Math.min(this.row, items.length - 1);
     items.forEach((t, i) => {
       const sel = i === this.row;
       const dim = i === 1 && !this.canContinue;
       if (sel) c.rect(150, 108 + i * 22 - 4, 180, 19, '#334155');
-      if (DEV && i === 4 && !sel) c.rect(150, 192, 180, 19, '#16233a');
+      if (i === 4 && !sel) c.rect(150, 192, 180, 19, '#16233a');
       c.textCenter(`${sel ? '> ' : '  '}${t}`, 108 + i * 22, dim ? '#64748b' : sel ? '#ffffff' : i === 4 ? '#93c5fd' : '#cbd5e1');
     });
     if (this.confirmNew) {

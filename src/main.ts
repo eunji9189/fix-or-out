@@ -35,7 +35,7 @@ function start(): void {
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
     scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, DriveTestScene, HireScene, StoreScene, WardrobeScene, OfficeThemeScene, TitleScene, EndScene, CreateScene, HowToScene,
-      ...(import.meta.env.DEV ? [DevMenuScene] : [])],
+      DevMenuScene],
   });
 
   window.addEventListener('resize', () => {
