@@ -61,6 +61,8 @@ function ksx1001(): number[] {
       if (ch.length === 1 && ch >= '\uac00' && ch <= '\ud7a3') out.push(ch.codePointAt(0)!);
     }
   }
+  // IME로 조합하는 도중에는 'ㅎ', 'ㅏ' 같은 낱자(호환 자모)가 그대로 보이므로 이것도 항상 포함한다
+  for (let cp = 0x3131; cp <= 0x318e; cp++) out.push(cp);
   return out;
 }
 const HANGUL_NAME_SIZES = new Set([9, 11, 14]);
