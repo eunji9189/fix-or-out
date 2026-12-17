@@ -13,7 +13,7 @@ export const STEP_DEFS: Record<StepKind, StepDef> = {
   VIDEO_CALL: { station: 'PC', mode: 'auto', amount: 30 }, // 고정 시각 이벤트는 이후 마일스톤
   FLASH: { station: 'BUILD', mode: 'auto', amount: 40 },
   VEHICLE_TEST: { station: 'VEHICLE', mode: 'start', amount: 40 },
-  LOGGING: { station: 'VEHICLE', mode: 'start', amount: 35 },
+  LOGGING: { station: 'VEHICLE', mode: 'auto', amount: 35 }, // 올려만 두면 바로 시작 (Space 한 번 더 안 눌러도 됨)
 };
 
 export const STEP_ICON: Record<StepKind, IconName> = {

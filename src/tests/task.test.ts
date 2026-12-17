@@ -113,12 +113,19 @@ describe('TaskWorld 상태 머신', () => {
     w.tick(540 + 34); expect(t.state).toBe('IN_PROGRESS');
     w.tick(540 + 36); expect(t.state).toBe('COMPLETED');
   });
-  it('start 단계(차량)는 Space로 시작해야 자동 진행된다', () => {
+  it('로깅은 올려만 두면 Space를 다시 안 눌러도 자동 진행된다', () => {
     const w = mk(); const t = w.spawnById('logging', 180); w.pressInbox();
+    expect(w.pressStation(S(w, 'v1')).code).toBe('PLACED');
+    expect(t.state).toBe('IN_PROGRESS');
+    w.tick(540 + 36); expect(t.state).toBe('STEP_DONE');
+  });
+  it('start 단계(차량 시험)는 Space로 시작해야 자동 진행된다', () => {
+    const w = mk(); const t = w.spawnById('bugfix', 1000);
+    t.stepIndex = 2; t.state = 'CARRIED'; w.carried = t; // VEHICLE_TEST 단계로 점프
     expect(w.pressStation(S(w, 'v1')).code).toBe('PLACED');
     w.tick(540 + 100); expect(t.state).toBe('AT_STATION'); // 시작 전에는 안 흐름
     w.pressStation(S(w, 'v1'));
-    w.tick(540 + 100 + 36); expect(t.state).toBe('STEP_DONE');
+    w.tick(540 + 100 + 41); expect(t.state).toBe('STEP_DONE');
   });
   it('빌드를 늦게 회수하면 품질이 떨어진다 (유예 30분)', () => {
     const w = mk(); const t = w.spawnById('bugfix', 1000);

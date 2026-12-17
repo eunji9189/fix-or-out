@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ICONS, iconIndex } from '../config/assets';
+import { ICONS, ICON_COLORS, iconIndex } from '../config/assets';
 import { STEP_ICON } from '../config/tasks';
 import type { DueZone } from '../systems/TaskStateMachine';
 import type { Task } from '../model/Task';
@@ -44,12 +44,13 @@ export class TaskBubbles {
   bubble(x: number, y: number, task: Task, nextStepIndex: number, ratio: number, zone: DueZone, ready: boolean, blink: boolean): void {
     const g = this.g;
     g.fillStyle(ready ? 0x16a34a : 0x1f2937, 1).fillRect(x - 1, y - 1, BUBBLE_W + 2, BUBBLE_H + 2);
-    g.fillStyle(blink && zone === 'red' ? 0xfecaca : 0xffffff, 1).fillRect(x, y, BUBBLE_W, BUBBLE_H);
+    const step = task.steps[Math.min(nextStepIndex, task.steps.length - 1)];
+    // 바탕색 = 그 단계를 처리하는 장소 색 (PC 파랑 / 빌드 주황 / 차량 회색)
+    g.fillStyle(blink && zone === 'red' ? 0xfecaca : ICON_COLORS[STEP_ICON[step]], 1).fillRect(x, y, BUBBLE_W, BUBBLE_H);
     // 세로 게이지 (오른쪽 2px, 높이 10)
-    g.fillStyle(0x9ca3af, 1).fillRect(x + 10, y + 1, 2, 10);
+    g.fillStyle(0x374151, 1).fillRect(x + 10, y + 1, 2, 10);
     const h = Math.max(ratio > 0 ? 1 : 0, Math.round(10 * ratio));
     g.fillStyle(gaugeColor(ratio), 1).fillRect(x + 10, y + 1 + (10 - h), 2, h);
-    const step = task.steps[Math.min(nextStepIndex, task.steps.length - 1)];
     this.icon(x + 1, y + 2, iconIndex(STEP_ICON[step]));
   }
 

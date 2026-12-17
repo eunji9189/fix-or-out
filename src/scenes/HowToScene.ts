@@ -145,7 +145,7 @@ export class HowToScene extends Phaser.Scene {
             y += kinds.length > 3 ? 62 : 44;
           }
           c.rect(8, 204, GAME_WIDTH - 16, 1, '#334155');
-          c.text('장소 앞에서 Space = 올려두기, 한 번 더 Space = 작업 시작', 8, 216, '#e5e7eb', 9);
+          c.text('장소 앞에서 Space = 올려두기 (차량 시험만 한 번 더 Space = 시작)', 8, 216, '#e5e7eb', 9);
         },
       },
       {
