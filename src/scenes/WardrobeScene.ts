@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CHAR_W, GAME_WIDTH } from '../config/constants';
-import { EFFECT_CAP, EFFECT_KO, ITEMS, MINUTE_EFFECTS, SLOT_KO, SLOTS, type EffectKind } from '../config/items';
+import { EFFECT_CAP, EFFECT_KO, ITEMS, MINUTE_EFFECTS, SLOT_KO, SLOTS, type EffectKind, type Item } from '../config/items';
 import { RANK_KO } from '../config/text';
 import { gameState, type GameState } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
@@ -35,6 +35,7 @@ export class WardrobeScene extends Phaser.Scene {
   private row = 0;
   private firstRow = 0;
   private fitting: GameState['equipped'] | null = null;
+  private pendingPurchase: Item | null = null;
   private msg = '';
   private lastNav = -Infinity;
 
@@ -45,6 +46,7 @@ export class WardrobeScene extends Phaser.Scene {
     this.row = 0;
     this.firstRow = 0;
     this.fitting = null;
+    this.pendingPurchase = null;
     this.msg = '';
     this.lastNav = -Infinity;
     this.input2 = new InputManager(this);
@@ -56,6 +58,11 @@ export class WardrobeScene extends Phaser.Scene {
   private get items() { return DEPARTMENTS[this.tab].items; }
 
   update(time: number): void {
+    if (this.pendingPurchase) {
+      if (this.input2.consumePause()) this.closePurchase();
+      else if (this.input2.consumeAction()) this.confirmPurchase(this.pendingPurchase);
+      return;
+    }
     if (this.input2.consumePause()) {
       this.scene.start('Prep');
       return;
@@ -92,26 +99,41 @@ export class WardrobeScene extends Phaser.Scene {
     }
 
     if (this.input2.consumeAction()) {
-      this.confirm();
+      this.selectItem();
       redraw = true;
     }
     if (redraw) this.draw();
   }
 
-  private confirm(): void {
+  private selectItem(): void {
     const it = this.items[this.row];
-    const owned = isOwned(gameState, it.id);
-    if (!owned) {
+    if (!isOwned(gameState, it.id)) {
       const why = buyBlockedReason(gameState, it);
-      if (why) {
-        this.msg = why;
-        return;
-      }
-      buyItem(gameState, it.id);
+      if (why) this.msg = why;
+      else this.pendingPurchase = it;
+      return;
     }
     const worn = toggleEquip(gameState, it.id);
     this.fitting = null;
-    this.msg = !owned ? `${it.label} 구매 및 착용` : `${it.label} ${worn ? '착용' : '벗음'}`;
+    this.msg = `${it.label} ${worn ? '착용' : '벗음'}`;
+  }
+
+  private confirmPurchase(it: Item): void {
+    const why = buyBlockedReason(gameState, it);
+    if (why) this.msg = why;
+    else {
+      buyItem(gameState, it.id);
+      toggleEquip(gameState, it.id);
+      this.fitting = null;
+      this.msg = `${it.label} 구매 및 착용`;
+    }
+    this.closePurchase();
+  }
+
+  private closePurchase(): void {
+    this.pendingPurchase = null;
+    this.input2.reset();
+    this.draw();
   }
 
   private draw(): void {
@@ -142,7 +164,19 @@ export class WardrobeScene extends Phaser.Scene {
     if (this.msg) c.text(this.msg, 12, 238, GOLD, 9);
     c.rect(12, 251, 456, 1, '#343d56');
     c.text('좌우 파츠   상하 상품   V 입어보기   R 초기화   Space 구매/착용/벗기   Esc 나가기', 12, 256, '#c3cce0', 9);
+    if (this.pendingPurchase) this.drawPurchase(this.pendingPurchase);
     c.refresh();
+  }
+
+  private drawPurchase(it: Item): void {
+    const c = this.scr;
+    c.rect(0, 0, c.w, c.h, 'rgba(12, 15, 26, 0.75)');
+    c.rect(106, 85, 268, 100, '#20273b');
+    c.rect(106, 85, 268, 2, GOLD);
+    c.textCenter('구매하시겠습니까?', 98, '#f7eeff', 14);
+    c.textCenter(it.label, 120, '#f7eeff', 11);
+    c.textCenter(money(it.price), 137, GOLD, 11);
+    c.textCenter('Space 구매 확인   Esc 취소', 161, MUTED, 9);
   }
 
   private drawItems(): void {
