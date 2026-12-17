@@ -8,7 +8,7 @@ import type { EventId } from '../config/events';
 import {
   COFFEE_LUNCH_MULT, COFFEE_STAMINA, LUNCH_END_MIN, LUNCH_START_MIN, MEETING_START_MIN, MOVE_BUFF_MUL, DOOR_EVENT_KO, doorEvent,
 } from '../config/growth';
-import { artRect } from '../config/maps/officeArt';
+import { artRect, BOSS_SEAT } from '../config/maps/officeArt';
 import { BOSS_HOME, CLIENT_POS, GARAGE_TOP, OFFICE_CELL_SIZE, officeMapForStaff, OFFICE_START, OVERFLOW_DESKS } from '../config/maps/office';
 import { RANK_KO, RESOURCE_KO, TILE_KO } from '../config/text';
 import { GameClock, formatClock } from '../core/GameClock';
@@ -33,6 +33,7 @@ import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
 const STEP_MS = 100; // 한 칸 이동 시간 (운동 효과가 있으면 5% 빨라진다)
 const CELL = OFFICE_CELL_SIZE;
 const VEHICLE_PX = VEHICLE_SIZE * CELL;
+const BOSS_SEATED_HEIGHT = 21;
 const spriteAt = ({ x, y }: Vec): Vec => ({ x: x * CELL + (CELL - CHAR_W) / 2, y: (y + 1) * CELL - CHAR_H });
 const CLIENT_ITEMS = ['회의실에서 상담하기', '차고지에서 차량 시연하기', '잠시 후에 하기'] as const;
 const STATION_TILES: Partial<Record<string, StationKind>> = { pc: 'PC', build: 'BUILD', car: 'VEHICLE' };
@@ -151,6 +152,7 @@ export class OfficeScene extends Phaser.Scene {
     this.spawner = new TaskSpawner(new RNG(), { ...RANK_BALANCE[gameState.rank], baseDue: RANK_BALANCE[gameState.rank].baseDue * dueBonusFor(gameState) }, this.clock.minutes, gameState.rank);
     this.boss = new BossAI({ ...BOSS_HOME });
     this.bossShown = { ...BOSS_HOME };
+    this.bossWalk = 0;
 
     // 시설 위에 표시하되 1행부터 서 있는 캐릭터 뒤로 보낸다.
     this.doorGlow = this.add.graphics().setDepth(0.5);
@@ -163,6 +165,7 @@ export class OfficeScene extends Phaser.Scene {
       .setOrigin(0, 0).setDepth(this.pos.y);
     this.bossSprite = this.add.sprite(boss.x, boss.y, SPRITES.boss.key, charFrame('down', 0))
       .setOrigin(0, 0).setDepth(BOSS_HOME.y);
+    this.syncBoss();
     this.clientSprite = this.add.sprite(client.x, client.y, SPRITES.client.key, charFrame('up', 0))
       .setOrigin(0).setDepth(CLIENT_POS.y).setVisible(false);
     this.bubbles = new TaskBubbles(this);
@@ -314,14 +317,33 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private syncBoss(): void {
+    if (this.boss.state === 'AT_DESK') {
+      if (!this.bossSprite.isCropped) {
+        this.tweens.killTweensOf(this.bossSprite);
+        // 책상 상판에 가려지는 몸통 아래쪽은 숨긴다.
+        this.bossSprite
+          .setPosition(BOSS_SEAT.centerX - CHAR_W / 2, BOSS_SEAT.deskTopY - BOSS_SEATED_HEIGHT)
+          .setDepth(BOSS_HOME.y)
+          .setFrame(charFrame('down', 0))
+          .setCrop(0, 0, CHAR_W, BOSS_SEATED_HEIGHT);
+      }
+      return;
+    }
+
+    if (this.bossSprite.isCropped) {
+      const standing = spriteAt(this.bossShown);
+      this.bossSprite.setCrop().setPosition(standing.x, standing.y);
+    }
     const p = this.boss.pos;
     if (p.x !== this.bossShown.x || p.y !== this.bossShown.y) {
       this.bossShown = { ...p };
       this.bossWalk = this.bossWalk === 1 ? 2 : 1;
-      this.bossSprite.setFrame(charFrame(this.boss.facing, this.bossWalk)).setDepth(p.y);
+      const facing = this.boss.facing;
+      this.tweens.killTweensOf(this.bossSprite);
+      this.bossSprite.setFrame(charFrame(facing, this.bossWalk)).setDepth(p.y);
       this.tweens.add({
         targets: this.bossSprite, ...spriteAt(p),
-        duration: BOSS_STEP_MS, onComplete: () => this.bossSprite.setFrame(charFrame(this.boss.facing, 0)),
+        duration: BOSS_STEP_MS, onComplete: () => this.bossSprite.setFrame(charFrame(facing, 0)),
       });
     }
   }
