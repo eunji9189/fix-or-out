@@ -9,6 +9,18 @@
         "dev"
       ],
       "port": 5173
+    },
+    {
+      "name": "dev-verify",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5200",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5200
     }
   ]
 }

@@ -15,6 +15,7 @@ import { DayResultScene } from './scenes/DayResultScene';
 import { OfficeScene } from './scenes/OfficeScene';
 import { PlaceholderDemoScene } from './scenes/PlaceholderDemoScene';
 import { PrepScene } from './scenes/PrepScene';
+import { initCloud } from './systems/CloudSystem';
 
 function start(): void {
   const game = new Phaser.Game({
@@ -38,4 +39,4 @@ function start(): void {
   });
 }
 
-start();
+void initCloud().finally(start); // 저장된 로그인 세션을 먼저 복원한 뒤 게임을 연다

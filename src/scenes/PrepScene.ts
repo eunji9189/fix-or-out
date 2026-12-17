@@ -7,6 +7,7 @@ import { InputManager } from '../core/InputManager';
 import { adjustCart, applyPurchase, cartTotal, emptyCart, gameState, type Cart } from '../core/GameState';
 import { money } from '../core/format';
 import { RESOURCE_KEYS, SKILL_KEYS, type ResourceKey } from '../model/Player';
+import { pushSave } from '../systems/CloudSystem';
 import { saveGame } from '../systems/SaveSystem';
 import { toFor } from '../systems/SubordinateSystem';
 import { carryCapFor, intelLevel, intelUnlocked, isBurnout, promotionStatus, skillLevel } from '../systems/ProgressionSystem';
@@ -35,7 +36,7 @@ export class PrepScene extends Phaser.Scene {
   constructor() { super('Prep'); }
 
   create(): void {
-    saveGame(gameState); // 매일 출근 준비 화면에서 자동 저장
+    saveGame(gameState); void pushSave(gameState); // 매일 출근 준비 화면에서 자동 저장
     this.cart = carryCart && cartTotal(carryCart) <= gameState.teamBudget ? carryCart : emptyCart(); // 채용으로 예산이 줄었으면 비운다
     carryCart = null;
     this.row = 0; this.btn = 0;

@@ -4,3 +4,9 @@ declare module 'virtual:galmuri-subset' {
   const data: Record<number, { cap: number; glyphs: Record<number, Glyph> }>;
   export default data;
 }
+
+interface ImportMetaEnv {
+  readonly VITE_SUPABASE_URL?: string;
+  readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string;
+}
+interface ImportMeta { readonly env: ImportMetaEnv }
