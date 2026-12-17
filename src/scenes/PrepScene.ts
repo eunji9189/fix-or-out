@@ -4,7 +4,7 @@ import { DOOR_EVENT_KO, INTELLIGENCE_KO, INTEL_MAX_LEVEL, SKILL_KO, doorEvent } 
 import { GAME_WIDTH } from '../config/constants';
 import { RANK_KO, RESOURCE_KO } from '../config/text';
 import { InputManager } from '../core/InputManager';
-import { adjustCart, applyPurchase, cartTotal, emptyCart, gameState, type Cart } from '../core/GameState';
+import { adjustCart, applyPurchase, cartTotal, emptyCart, gameState, isDevRun, type Cart } from '../core/GameState';
 import { money } from '../core/format';
 import { RESOURCE_KEYS, SKILL_KEYS, type ResourceKey } from '../model/Player';
 import { pushSave } from '../systems/CloudSystem';
@@ -36,7 +36,9 @@ export class PrepScene extends Phaser.Scene {
   constructor() { super('Prep'); }
 
   create(): void {
-    saveGame(gameState); void pushSave(gameState); // 매일 출근 준비 화면에서 자동 저장
+    if (!isDevRun()) {
+      saveGame(gameState); void pushSave(gameState); // 매일 출근 준비 화면에서 자동 저장
+    }
     this.cart = carryCart && cartTotal(carryCart) <= gameState.teamBudget ? carryCart : emptyCart(); // 채용으로 예산이 줄었으면 비운다
     carryCart = null;
     this.row = 0; this.btn = 0;
@@ -51,6 +53,10 @@ export class PrepScene extends Phaser.Scene {
   }
 
   update(time: number): void {
+    if (this.input2.consumePause() && isDevRun()) {
+      this.scene.start('Title');
+      return;
+    }
     const dir = this.input2.pollMove(time);
     if (dir && time - this.lastNav >= NAV_REPEAT_MS) {
       this.lastNav = time;
@@ -64,7 +70,6 @@ export class PrepScene extends Phaser.Scene {
       this.draw();
     }
     if (this.input2.consumeAction() && ROWS[this.row] === 'BTN') this.open(this.btn);
-    this.input2.consumePause();
   }
 
   private open(index: number): void {
@@ -146,6 +151,7 @@ export class PrepScene extends Phaser.Scene {
       this.button(c, x, y, w, h, label, onBtn && this.btn === index, color);
     });
     c.text('위/아래: 선택     좌/우: 수량 조절 / 버튼 고르기     Space: 확인', 8, 254, '#64748b', 9);
+    if (isDevRun()) c.textRight('Esc: 타이틀', GAME_WIDTH - 8, 254, '#94a3b8', 9);
     c.refresh();
   }
 }

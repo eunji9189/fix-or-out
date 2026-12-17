@@ -3,7 +3,7 @@ import { OFFICE_ART, OFFICE_FACILITY_FRAMES } from '../config/assets';
 import { GAME_WIDTH } from '../config/constants';
 import { OFFICE_CELL_SIZE, OFFICE_MAP } from '../config/maps/office';
 import { OFFICE_THEMES, type OfficeThemeId } from '../config/officeThemes';
-import { gameState } from '../core/GameState';
+import { gameState, isDevRun } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { money } from '../core/format';
 import { parseMap } from '../systems/Grid';
@@ -61,7 +61,7 @@ export class OfficeThemeScene extends Phaser.Scene {
   private applySelection(): void {
     const selected = OFFICE_THEMES[this.row];
     if (buyAndSelectOfficeTheme(gameState, selected.id)) {
-      saveGame(gameState);
+      if (!isDevRun()) saveGame(gameState);
       this.message = `${selected.label} 적용 완료`;
     } else {
       this.message = '개인 돈이 부족합니다';
