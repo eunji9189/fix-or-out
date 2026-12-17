@@ -16,14 +16,14 @@ const GROUND_B = 210; // 뒷줄 캐릭터/소품 발 위치
 export const CYCLE_MS = 13000;
 
 // ---------------------------------------------------------------- 공통 도구
-type Ctx = CanvasRenderingContext2D;
-const fillR = (c: Ctx, x: number, y: number, w: number, h: number, col: string): void => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
-const lerp = (a: number, b: number, p: number): number => a + (b - a) * p;
-const seg = (t: number, a: number, b: number): number => Math.max(0, Math.min(1, (t - a) / (b - a)));
-const walkFrame = (ms: number, period = 140): number => 1 + (Math.floor(ms / period) % 2);
+export type Ctx = CanvasRenderingContext2D;
+export const fillR = (c: Ctx, x: number, y: number, w: number, h: number, col: string): void => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+export const lerp = (a: number, b: number, p: number): number => a + (b - a) * p;
+export const seg = (t: number, a: number, b: number): number => Math.max(0, Math.min(1, (t - a) / (b - a)));
+export const walkFrame = (ms: number, period = 140): number => 1 + (Math.floor(ms / period) % 2);
 
 /** 안티앨리어싱 없는 원 */
-function disc(c: Ctx, cx: number, cy: number, r: number, col: string): void {
+export function disc(c: Ctx, cx: number, cy: number, r: number, col: string): void {
   c.fillStyle = col;
   const x0 = Math.round(cx), y0 = Math.round(cy);
   for (let dy = -r; dy <= r; dy++) {
@@ -32,7 +32,7 @@ function disc(c: Ctx, cx: number, cy: number, r: number, col: string): void {
   }
 }
 /** 십자 반짝이 */
-function glint(c: Ctx, cx: number, cy: number, r: number, col = '#ffffff'): void {
+export function glint(c: Ctx, cx: number, cy: number, r: number, col = '#ffffff'): void {
   fillR(c, cx - r, cy, r * 2 + 1, 1, col);
   fillR(c, cx, cy - r, 1, r * 2 + 1, col);
   if (r > 2) fillR(c, cx - 1, cy - 1, 3, 3, col);
@@ -44,14 +44,14 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
   cv.width = w; cv.height = h;
   return cv;
 }
-function tileCanvas(name: TileName): HTMLCanvasElement {
+export function tileCanvas(name: TileName): HTMLCanvasElement {
   const key = `tile:${name}`;
   let cv = canvasCache.get(key);
   if (!cv) { cv = makeCanvas(16, 16); tilePx(name).draw(cv.getContext('2d')!, 0, 0); canvasCache.set(key, cv); }
   return cv;
 }
 const spriteCache = new WeakMap<CharLook, Map<string, HTMLCanvasElement>>();
-function sprite(look: CharLook, facing: Facing, frame: number): HTMLCanvasElement {
+export function sprite(look: CharLook, facing: Facing, frame: number): HTMLCanvasElement {
   let m = spriteCache.get(look);
   if (!m) { m = new Map(); spriteCache.set(look, m); }
   const key = `${facing}${frame}`;
@@ -59,7 +59,7 @@ function sprite(look: CharLook, facing: Facing, frame: number): HTMLCanvasElemen
   if (!cv) { cv = makeCanvas(CHAR_W, CHAR_H); drawChar(look, facing, frame).draw(cv.getContext('2d')!, 0, 0); m.set(key, cv); }
   return cv;
 }
-const smooth = (c: Ctx): void => { c.imageSmoothingEnabled = false; };
+export const smooth = (c: Ctx): void => { c.imageSmoothingEnabled = false; };
 
 // ---------------------------------------------------------------- 블루톤 하늘 (돌아가는 빛줄기)
 const SKY_TOP = '#1d4fae', SKY_BOT = '#8fd3ff';
@@ -91,13 +91,13 @@ function drawSky(c: Ctx, t: number): void {
   c.putImageData(skyImg, 0, 0);
 }
 
-function drawCloud(c: Ctx, x: number, y: number, s: number): void {
+export function drawCloud(c: Ctx, x: number, y: number, s: number): void {
   const blobs: [number, number, number][] = [[0, 0, 9], [11, -5, 12], [24, -1, 10], [34, 2, 7], [12, 4, 9], [22, 5, 8]];
   for (const [dx, dy, r] of blobs) disc(c, x + dx * s, y + dy * s + 3, r * s, '#bfe0ff');
   for (const [dx, dy, r] of blobs) disc(c, x + dx * s, y + dy * s, r * s, '#ffffff');
 }
 
-function drawFloor(c: Ctx): void {
+export function drawFloor(c: Ctx): void {
   const tile = tileCanvas('floor');
   smooth(c);
   for (let y = FLOOR_Y; y < H; y += 32) for (let x = 0; x < W; x += 32) c.drawImage(tile, x, y, 32, 32);
@@ -106,7 +106,7 @@ function drawFloor(c: Ctx): void {
 }
 
 // ---------------------------------------------------------------- 말풍선과 효과
-function bubble(c: Ctx, cx: number, bottom: number, w: number, h: number, paint: (x: number, y: number) => void, tint = '#ffffff', edge = '#0a1d4f'): void {
+export function bubble(c: Ctx, cx: number, bottom: number, w: number, h: number, paint: (x: number, y: number) => void, tint = '#ffffff', edge = '#0a1d4f'): void {
   const x = Math.round(cx - w / 2), y = Math.round(bottom - h);
   fillR(c, x + 1, y, w - 2, h, edge); fillR(c, x, y + 1, w, h - 2, edge);
   fillR(c, x + 2, y + 1, w - 4, h - 2, tint); fillR(c, x + 1, y + 2, w - 2, h - 4, tint);
@@ -114,23 +114,23 @@ function bubble(c: Ctx, cx: number, bottom: number, w: number, h: number, paint:
   fillR(c, cx - 2, bottom - 1, 5, 1, tint); fillR(c, cx - 1, bottom, 3, 1, tint);
   paint(x, y);
 }
-function speech(c: Ctx, cx: number, bottom: number, text: string, color = '#c2185b'): void {
+export function speech(c: Ctx, cx: number, bottom: number, text: string, color = '#c2185b'): void {
   const w = labelWidth(text, 11) + 12;
   bubble(c, cx, bottom, w, 19, (x, y) => drawLabel(c, text, x + 6, y + 4, color, 11));
 }
 
-function stars(c: Ctx, cx: number, cy: number, t: number, rx = 18): void {
+export function stars(c: Ctx, cx: number, cy: number, t: number, rx = 18): void {
   for (let i = 0; i < 3; i++) {
     const a = t / 180 + (i * Math.PI * 2) / 3;
     glint(c, cx + Math.cos(a) * rx, cy + Math.sin(a) * rx * 0.35, 3, i === 1 ? '#fff6a8' : '#ffd84d');
   }
 }
-function sweat(c: Ctx, x: number, y: number, t: number): void {
+export function sweat(c: Ctx, x: number, y: number, t: number): void {
   const k = Math.floor(t / 180) % 3;
   disc(c, x, y + k * 3, 2, '#bfe8ff'); fillR(c, x, y + k * 3 - 3, 1, 2, '#bfe8ff');
 }
-function puff(c: Ctx, x: number, y: number, r: number, col: string): void { disc(c, x, y, r, col); disc(c, x - r / 3, y - r / 3, Math.max(1, Math.round(r / 2)), shade(col, 0.15)); }
-function burst(c: Ctx, cx: number, cy: number, p: number): void {
+export function puff(c: Ctx, x: number, y: number, r: number, col: string): void { disc(c, x, y, r, col); disc(c, x - r / 3, y - r / 3, Math.max(1, Math.round(r / 2)), shade(col, 0.15)); }
+export function burst(c: Ctx, cx: number, cy: number, p: number): void {
   const r = 8 + p * 30;
   const fade = p > 0.7;
   disc(c, cx, cy, Math.round(r), fade ? '#ffb347' : '#ff7a3d');
@@ -141,7 +141,7 @@ function burst(c: Ctx, cx: number, cy: number, p: number): void {
     for (let i = Math.round(r * 0.7); i < len; i++) fillR(c, cx + Math.cos(a) * i, cy + Math.sin(a) * i, 3, 3, k % 2 ? '#ffd84d' : '#ff7a3d');
   }
 }
-function confetti(c: Ctx, x0: number, y0: number, dt: number): void {
+export function confetti(c: Ctx, x0: number, y0: number, dt: number): void {
   if (dt < 0 || dt > 1500) return;
   const cols = ['#ff6b6b', '#ffd84d', '#6be08a', '#7fd0ff', '#ffffff', '#ff9ad5'];
   for (let i = 0; i < 26; i++) {
@@ -152,8 +152,8 @@ function confetti(c: Ctx, x0: number, y0: number, dt: number): void {
 }
 
 // ---------------------------------------------------------------- 캐릭터 그리기
-interface ActorPose { x: number; ground: number; scale: number; facing: Facing; frame: number; lift?: number; rot?: number }
-function drawActor(c: Ctx, look: CharLook, p: ActorPose): void {
+export interface ActorPose { x: number; ground: number; scale: number; facing: Facing; frame: number; lift?: number; rot?: number }
+export function drawActor(c: Ctx, look: CharLook, p: ActorPose): void {
   const s = p.scale, lift = p.lift ?? 0;
   const sh = Math.max(0.55, 1 - lift / 90);
   fillR(c, p.x - 5 * s * sh, p.ground - 1 * s, 10 * s * sh, s * 2, PAL.shadow);
@@ -166,10 +166,10 @@ function drawActor(c: Ctx, look: CharLook, p: ActorPose): void {
   c.restore();
 }
 /** 캐릭터 머리 위 y */
-const headTop = (ground: number, scale: number, lift = 0): number => Math.round(ground - lift - 31 * scale + 2 * scale);
+export const headTop = (ground: number, scale: number, lift = 0): number => Math.round(ground - lift - 31 * scale + 2 * scale);
 
 // ---------------------------------------------------------------- 소품 (PC / 문)
-function drawPc(c: Ctx, x: number, bottom: number, state: 'err' | 'type' | 'broken' | 'fix' | 'ok', t: number, ms: number): void {
+export function drawPc(c: Ctx, x: number, bottom: number, state: 'err' | 'type' | 'broken' | 'fix' | 'ok', t: number, ms: number): void {
   const y = bottom - 64;
   smooth(c);
   c.drawImage(tileCanvas('pc'), x, y, 64, 64);
@@ -197,11 +197,11 @@ function drawPc(c: Ctx, x: number, bottom: number, state: 'err' | 'type' | 'brok
     puff(c, x + 30 + Math.sin(k / 6 + i) * 6, y - 2 - k, 4 + Math.floor(k / 20), i % 2 ? '#7d8190' : '#5b5f6e');
   }
 }
-function drawDoor(c: Ctx, x: number, bottom: number): void {
+export function drawDoor(c: Ctx, x: number, bottom: number): void {
   smooth(c);
   c.drawImage(tileCanvas('door'), x, bottom - 64, 64, 64);
 }
-function sign(c: Ctx, cx: number, y: number, text: string, kind: 'blue' | 'red', t: number): void {
+export function sign(c: Ctx, cx: number, y: number, text: string, kind: 'blue' | 'red', t: number): void {
   const w = labelWidth(text, 9) + 14, x = Math.round(cx - w / 2);
   const bob = Math.round(Math.sin(t / 500 + cx) * 1);
   const col = kind === 'blue' ? ['#1a3f8c', '#3d86e8', '#bfe3ff'] : ['#8a1d2e', '#e0475c', '#ffd2d8'];
@@ -212,7 +212,7 @@ function sign(c: Ctx, cx: number, y: number, text: string, kind: 'blue' | 'red',
 }
 
 // ---------------------------------------------------------------- 코믹 컷 타임라인
-interface Cast { hero: CharLook; boss: CharLook; sub: CharLook; client: CharLook }
+export interface Cast { hero: CharLook; boss: CharLook; sub: CharLook; client: CharLook }
 export const defaultCast = (hero: CharLook = LOOKS.playerM): Cast => ({ hero, boss: LOOKS.boss, sub: LOOKS.sub, client: LOOKS.client });
 
 const PC_X = 12, DOOR_X = 250;
@@ -381,8 +381,8 @@ export function drawLogo(c: Ctx, t: number): void {
 }
 
 /** 제목 한 줄을 외곽선 글자로 (명예의 전당 등 하위 화면 제목) */
-export function drawTitleText(c: Ctx, text: string, cx: number, y: number, scale = 2): void {
-  drawOutlined(c, [buildGlyphs(text, 14, '#fff08a', '#ffa21f', '#ffffff')], [2], cx, y, scale, 0, false);
+export function drawTitleText(c: Ctx, text: string, cx: number, y: number, scale = 2, colors: readonly [top: string, bottom: string] = ['#fff08a', '#ffa21f'], t = 0): void {
+  drawOutlined(c, [buildGlyphs(text, 14, colors[0], colors[1], '#ffffff')], [2], cx, y, scale, t, t !== 0);
 }
 
 // ---------------------------------------------------------------- 블루 테두리 패널
@@ -454,6 +454,24 @@ export function drawMenu(c: Ctx, items: MenuItem[], row: number, t: number): voi
     } else if (it.accent) fillR(c, x + 9, ry, w - 18, 22, '#12306e');
     drawLabel(c, it.label, x + 22, ry + 5, it.dim ? '#7396c9' : sel ? '#ffffff' : it.accent ? '#9fd0ff' : '#d6ebff', 11);
   });
+}
+
+// ---------------------------------------------------------------- 블록 버튼
+export type ButtonTone = 'blue' | 'red';
+const BUTTON_TONES: Record<ButtonTone, { edge: string; hi: { off: string; on: string }; top: { off: string; on: string }; bot: { off: string; on: string } }> = {
+  blue: { edge: '#0a1d4f', hi: { off: '#6fa8f0', on: '#d4eeff' }, top: { off: '#1f55b5', on: '#4aa0ff' }, bot: { off: '#173f8f', on: '#2f7be8' } },
+  red: { edge: '#3a0a14', hi: { off: '#f08a98', on: '#ffd2d8' }, top: { off: '#b3283c', on: '#ff5c72' }, bot: { off: '#86192b', on: '#d93249' } },
+};
+/** 모서리를 깎은 블록 버튼. 선택되면 밝아지고 왼쪽에 노란 삼각 커서가 깜빡인다. 글씨는 호출한 쪽에서 얹는다. */
+export function drawButton(c: Ctx, x: number, y: number, w: number, h: number, tone: ButtonTone, selected: boolean, t = 0): void {
+  const k = BUTTON_TONES[tone], st = selected ? 'on' : 'off';
+  fillR(c, x + 1, y, w - 2, h, k.edge); fillR(c, x, y + 1, w, h - 2, k.edge);
+  fillR(c, x + 1, y + 1, w - 2, h - 2, k.top[st]); fillR(c, x + 1, y + Math.floor(h / 2), w - 2, Math.ceil(h / 2) - 1, k.bot[st]);
+  fillR(c, x + 2, y + 1, w - 4, 1, k.hi[st]);
+  if (selected) {
+    const bob = Math.floor(t / 250) % 2;
+    for (let i = 0; i < 4; i++) fillR(c, x + 6 + i + bob, y + Math.floor(h / 2) - (3 - i), 1, 2 * (3 - i) + 1, '#ffd84d');
+  }
 }
 
 // ---------------------------------------------------------------- 한 화면으로 합치기

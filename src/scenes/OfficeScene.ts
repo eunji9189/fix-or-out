@@ -28,9 +28,10 @@ import { TaskSpawner } from '../systems/TaskSpawner';
 import { lateMinute } from '../systems/EventSystem';
 import type { EventDone, EventSceneData } from './EventScene';
 import type { DriveTestData } from './DriveTestScene';
+import type { EndSceneData } from './EndScene';
 import { TaskWorld, type ActionResult } from '../systems/TaskStateMachine';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
-import { framePalette } from '../ui/TitleArt';
+import { drawButton, framePalette } from '../ui/TitleArt';
 import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
 
 const STEP_MS = 100; // 한 칸 이동 시간 (운동 효과가 있으면 5% 빨라진다)
@@ -40,9 +41,11 @@ const BOSS_SEATED_HEIGHT = 21;
 const spriteAt = ({ x, y }: Vec): Vec => ({ x: x * CELL + (CELL - CHAR_W) / 2, y: (y + 1) * CELL - CHAR_H });
 const CLIENT_ITEMS = ['회의실에서 상담하기', '차고지에서 차량 시연하기', '잠시 후에 하기'] as const;
 const STATION_TILES: Partial<Record<string, StationKind>> = { pc: 'PC', build: 'BUILD', car: 'VEHICLE' };
-const BASE_PAUSE_ITEMS = ['계속하기', '게임 방법', '퇴근하기'];
-const DEV_PAUSE_ITEMS = [...BASE_PAUSE_ITEMS, '[개발용] 모든 업무 완료하고 퇴근'];
-const DEV_RUN_PAUSE_ITEMS = [...DEV_PAUSE_ITEMS, '타이틀로 돌아가기'];
+const PAUSE_CONTINUE = '계속하기', PAUSE_HOWTO = '게임 방법', PAUSE_LEAVE = '퇴근하기', PAUSE_RESIGN = '퇴사하기';
+const PAUSE_DEV_FINISH = '[개발용] 모든 업무 완료하고 퇴근', PAUSE_DEV_TITLE = '타이틀로 돌아가기';
+const BASE_PAUSE_ITEMS = [PAUSE_CONTINUE, PAUSE_HOWTO, PAUSE_LEAVE, PAUSE_RESIGN];
+const DEV_PAUSE_ITEMS = [...BASE_PAUSE_ITEMS, PAUSE_DEV_FINISH];
+const DEV_RUN_PAUSE_ITEMS = [...DEV_PAUSE_ITEMS, PAUSE_DEV_TITLE];
 
 /** 근무 화면: 이동(M1) + 업무 루프(M2) + 하루 루프(M3: 상사 AI, 일시정지, 퇴근) + 성장(M5: 체력/커피, 회의/보고 이벤트, 직급별 시설) */
 export class OfficeScene extends Phaser.Scene {
@@ -88,6 +91,7 @@ export class OfficeScene extends Phaser.Scene {
   private inboxAnchor: Vec = { x: 0, y: 0 };
   private paused = false;
   private pauseRow = 0;
+  private confirmResign = false; // 퇴사하기를 눌러 '정말 퇴사할까요?'를 묻는 중
   private lastNav = 0;
   private ending = false;
 
@@ -97,7 +101,7 @@ export class OfficeScene extends Phaser.Scene {
     // 씬이 재시작되어도 깨끗한 하루가 시작되도록 모든 상태를 초기화한다
     this.pos = { ...OFFICE_START }; this.facing = 'down'; this.moving = false; this.walkToggle = 0;
     this.clientHere = false; this.choosing = false; this.choiceRow = 0;
-    this.paused = false; this.pauseRow = 0; this.ending = false; this.toastUntil = 0;
+    this.paused = false; this.pauseRow = 0; this.confirmResign = false; this.ending = false; this.toastUntil = 0;
     this.clock = new GameClock();
     this.pendingToast = null; this.meetingAnnounced = false;
     const layout = parseMap(officeMapForStaff(gameState.subs.length));
@@ -257,11 +261,16 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   // ---- 일시정지 / 퇴근 ----
-  private openPause(): void { this.paused = true; this.pauseRow = 0; this.drawPause(); this.pauseScr.image.setVisible(true); }
+  private openPause(): void { this.paused = true; this.pauseRow = 0; this.confirmResign = false; this.drawPause(); this.pauseScr.image.setVisible(true); }
   private closePause(): void { this.paused = false; this.pauseScr.image.setVisible(false); }
   private pauseItems(): string[] { return isDevRun() ? DEV_RUN_PAUSE_ITEMS : devAccess() ? DEV_PAUSE_ITEMS : BASE_PAUSE_ITEMS; }
 
   private updatePause(time: number): void {
+    if (this.confirmResign) { // 퇴사 확인: Space = 퇴사, Esc = 취소 (퇴사하면 저장된 진행이 사라진다)
+      if (this.input2.consumePause()) { this.confirmResign = false; this.drawPause(); return; }
+      if (this.input2.consumeAction()) { this.closePause(); this.scene.start('End', { kind: 'resign' } satisfies EndSceneData); }
+      return;
+    }
     const dir = this.input2.pollMove(time);
     if (dir && (dir === 'up' || dir === 'down') && time - this.lastNav >= 120) {
       this.lastNav = time;
@@ -271,11 +280,14 @@ export class OfficeScene extends Phaser.Scene {
     }
     if (this.input2.consumePause()) { this.closePause(); return; }
     if (this.input2.consumeAction()) {
-      if (this.pauseRow === 0) this.closePause();
-      else if (this.pauseRow === 1) this.openHowTo();
-      else if (this.pauseRow === 2) { this.closePause(); this.endDay(); }
-      else if (this.pauseRow === 3) { this.closePause(); this.devFinishDay(); }
-      else this.scene.start('Title');
+      switch (this.pauseItems()[this.pauseRow]) {
+        case PAUSE_CONTINUE: this.closePause(); break;
+        case PAUSE_HOWTO: this.openHowTo(); break;
+        case PAUSE_LEAVE: this.closePause(); this.endDay(); break;
+        case PAUSE_RESIGN: this.confirmResign = true; this.drawPause(); break;
+        case PAUSE_DEV_FINISH: this.closePause(); this.devFinishDay(); break;
+        default: this.scene.start('Title');
+      }
     }
   }
 
@@ -288,16 +300,25 @@ export class OfficeScene extends Phaser.Scene {
 
   private drawPause(): void {
     const c = this.pauseScr.clear('rgba(0,0,0,0.6)');
-    // 항목 수(개발용 항목 포함)에 맞춰 패널 높이와 안내 줄 위치를 정한다
+    // 항목은 블록 버튼으로 쌓는다. 개발용 항목까지 늘어나도 패널 높이와 안내 줄 위치가 따라간다.
     const items = this.pauseItems();
-    const hintY = 116 + items.length * 18 + 4;
-    c.panel(110, 80, 260, hintY + 18 - 80);
-    c.textCenter('일시정지', 92, '#facc15', 14);
-    items.forEach((it, i) => {
-      const sel = i === this.pauseRow;
-      c.textCenter(`${sel ? '> ' : '   '}${it}`, 116 + i * 18, sel ? '#ffffff' : '#94a3b8');
-    });
-    c.textCenter('ESC: 돌아가기    Space: 확인', hintY, '#64748b', 9);
+    const BTN_W = 200, BTN_H = 18, PITCH = 22;
+    const panelH = 36 + items.length * PITCH + 24;
+    const top = Math.round((GAME_HEIGHT - panelH) / 2);
+    const panelX = Math.round((GAME_WIDTH - 260) / 2), btnX = Math.round((GAME_WIDTH - BTN_W) / 2);
+    c.panel(panelX, top, 260, panelH);
+    c.textCenter('일시정지', top + 11, '#facc15', 14);
+    const rowY = (i: number): number => top + 34 + i * PITCH;
+    c.paint((ctx) => items.forEach((it, i) => drawButton(ctx, btnX, rowY(i), BTN_W, BTN_H, it === PAUSE_RESIGN ? 'red' : 'blue', i === this.pauseRow)));
+    items.forEach((it, i) => c.textCenter(it, rowY(i) + 4, i === this.pauseRow ? '#ffffff' : it === PAUSE_RESIGN ? '#ffe4e8' : '#d6ebff'));
+    c.textCenter('ESC: 돌아가기    Space: 확인', top + panelH - 17, '#7fa4dc', 9);
+    if (this.confirmResign) {
+      c.paint((ctx) => { ctx.fillStyle = 'rgba(4,10,30,0.7)'; ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT); });
+      c.panel(80, 96, 320, 78);
+      c.textCenter('정말 퇴사할까요?', 108, '#ffffff', 11);
+      c.textCenter('저장된 진행은 사라지고, 기록은 명예의 전당에 남습니다.', 128, '#fca5a5', 9);
+      c.textCenter('Space: 퇴사하기     ESC: 취소', 152, '#facc15', 9);
+    }
     c.refresh();
   }
 
