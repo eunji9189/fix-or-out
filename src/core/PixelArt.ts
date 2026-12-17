@@ -81,6 +81,7 @@ export interface CharLook {
   shirt: string; accent: string; pants: string; shoes: string;
   badge?: boolean; collar?: boolean; tie?: boolean; visitor?: boolean; hood?: boolean; check?: boolean;
   glasses?: string; watch?: string;
+  lapels?: boolean; crease?: string; shoeTrim?: string; brooch?: string;
   iris?: string; // 눈동자 색 (없으면 갈색)
 }
 
@@ -117,18 +118,28 @@ export function drawChar(look: CharLook, facing: Facing, frame: number): Px {
   const shirtD = shade(look.shirt, -0.18);
   const skinD = shade(look.skin, -0.12);
   const legH = 21 - LEG_Y;
+  const shoe = (x: number, y: number, width: number, color = look.shoes): void => {
+    px.rect(x, y, width, 1, color);
+    if (look.shoeTrim && f !== 'up') px.set(x + 1, y, look.shoeTrim);
+  };
 
   // 다리와 신발
   if (f === 'down' || f === 'up') {
     const lUp = frame === 1 ? 1 : 0, rUp = frame === 2 ? 1 : 0;
     px.rect(5, LEG_Y, 3, legH - lUp, look.pants).rect(8, LEG_Y, 3, legH - rUp, look.pants);
-    px.rect(5, 21 - lUp, 3, 1, look.shoes).rect(8, 21 - rUp, 3, 1, look.shoes);
+    if (look.crease && f === 'down') {
+      px.rect(6, LEG_Y + 1, 1, legH - lUp - 1, look.crease).rect(9, LEG_Y + 1, 1, legH - rUp - 1, look.crease);
+    }
+    shoe(5, 21 - lUp, 3);
+    shoe(8, 21 - rUp, 3);
   } else if (frame === 0) {
-    px.rect(6, LEG_Y, 4, legH, look.pants).rect(5, 21, 5, 1, look.shoes);
+    px.rect(6, LEG_Y, 4, legH, look.pants);
+    shoe(5, 21, 5);
   } else {
     const s = frame === 1 ? 1 : -1;
     px.rect(6 - s, LEG_Y, 2, legH, look.pants).rect(8 + s, LEG_Y, 2, legH, shade(look.pants, -0.15));
-    px.rect(5 - s, 21, 3, 1, look.shoes).rect(8 + s, 21, 3, 1, shade(look.shoes, 0.1));
+    shoe(5 - s, 21, 3);
+    shoe(8 + s, 21, 3, shade(look.shoes, 0.1));
   }
 
   // 몸통과 팔
@@ -146,11 +157,17 @@ export function drawChar(look: CharLook, facing: Facing, frame: number): Px {
     if (look.hood) px.rect(5, bodyTop, 6, 1, shirtD).set(6, bodyTop + 1, '#ffffff').set(9, bodyTop + 1, '#ffffff');
     if (look.collar) px.set(7, bodyTop, '#ffffff').set(8, bodyTop, '#ffffff');
     if (look.tie) px.rect(7, bodyTop + 1, 2, arm, look.accent);
+    if (look.lapels) {
+      px.set(5, bodyTop, look.accent).set(6, bodyTop + 1, look.accent).set(7, bodyTop + 2, look.accent);
+      px.set(10, bodyTop, look.accent).set(9, bodyTop + 1, look.accent).set(8, bodyTop + 2, look.accent);
+      px.set(8, bodyTop + 3, '#ffe5ab');
+    }
     if (look.badge) {
       px.set(6, bodyTop, look.accent).set(9, bodyTop, look.accent).set(6, bodyTop + 1, look.accent).set(9, bodyTop + 1, look.accent);
       px.rect(7, bodyTop + 2, 2, 2, '#ffffff').set(7, bodyTop + 3, look.accent);
     }
     if (look.visitor) px.rect(9, bodyTop + 2, 2, 2, '#ffe14d');
+    if (look.brooch) px.set(10, bodyTop + 1, '#fff8e6').set(10, bodyTop + 2, look.brooch).set(11, bodyTop + 2, look.brooch);
   } else if (f === 'up') {
     px.rect(3, bodyTop + 1, 1, arm, look.shirt).rect(12, bodyTop + 1, 1, arm, look.shirt);
     px.set(3, bodyTop + 1 + arm, look.skin).set(12, bodyTop + 1 + arm, look.skin);
@@ -250,6 +267,12 @@ const OUTFIT_LOOKS: Record<string, Partial<CharLook>> = {
   acc_glasses: { glasses: '#4fb6ec' },
   acc_watch: { watch: '#38d8f0' },
   set_suit: { shirt: '#2a2f45', pants: '#2a2f45', collar: true, tie: true, accent: '#c0392b', badge: false },
+  hair_rose: { hair: '#99516b', hairStyle: 'bob' },
+  top_tweed: { shirt: '#ad8dc9', check: true, collar: true, lapels: true, accent: '#f2dafa', badge: false },
+  top_velvet: { shirt: '#41456f', collar: true, lapels: true, accent: '#777ba8', badge: false },
+  bottom_pleats: { pants: '#d8b18b', crease: '#f1d3ab' },
+  shoes_loafers: { shoes: '#883e51', shoeTrim: '#edb679' },
+  acc_brooch: { brooch: '#ffe5ab' },
 };
 
 export interface OutfitItem { id: string; slots: readonly string[]; color: number }

@@ -12,7 +12,7 @@ import {
   addSubWork, dispatchEveryFor, dispatcherBlockedReason, fireDispatcher, hireDispatcher, dueBonusFor, fire, hire, hireBlockedReason, lowMorale, praise, subInfo, subLevel, toFor,
 } from '../systems/SubordinateSystem';
 import { TaskWorld } from '../systems/TaskStateMachine';
-import { buyBlockedReason, buyItem, equipEffects, equipItem, isEquipped, toggleEquip } from '../systems/WardrobeSystem';
+import { buyBlockedReason, buyItem, equipEffects, equipItem, isEquipped, toggleEquip, tryOnItem } from '../systems/WardrobeSystem';
 import { evaluateDay } from '../systems/EvaluationSystem';
 import { RNG } from '../core/RNG';
 
@@ -304,6 +304,25 @@ describe('코스튬', () => {
     expect(isEquipped(s, 'set_suit')).toBe(false);
     expect(s.equipped.top).toBeUndefined();
     expect(s.equipped.bottom).toBe('bottom_jogger');
+  });
+  it('미리 입어보기는 잠긴 세트와 개별 파츠를 조합해도 실제 구매·착용 상태를 바꾸지 않는다', () => {
+    const s = newGameState();
+    buyItem(s, 'top_check');
+    equipItem(s, 'top_check');
+    const balance = s.money;
+    const suit = ITEMS.find((it) => it.id === 'set_suit')!;
+    const shoes = ITEMS.find((it) => it.id === 'shoes_loafers')!;
+    const pants = ITEMS.find((it) => it.id === 'bottom_pleats')!;
+
+    expect(buyBlockedReason(s, suit)).not.toBeNull();
+    const withSuit = tryOnItem(tryOnItem(s.equipped, shoes), suit);
+    expect(withSuit).toEqual({ top: suit.id, bottom: suit.id, shoes: shoes.id });
+    expect(tryOnItem(withSuit, pants)).toEqual({ bottom: pants.id, shoes: shoes.id });
+    expect(withSuit.top).toBe(suit.id);
+    expect(s.equipped).toEqual({ top: 'top_check' });
+    expect(s.owned).toEqual(['top_check']);
+    expect(s.money).toBe(balance);
+    expect(equipEffects(s).promoScore).toBe(0);
   });
   it('같은 종류 비율 효과는 합계 +15%까지만 적용된다', () => {
     const s = newGameState(); s.rank = 'LAB_HEAD'; s.money = 99_000_000;

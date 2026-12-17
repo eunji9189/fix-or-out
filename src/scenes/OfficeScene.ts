@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { OFFICE_ART, OFFICE_FACILITY_FRAMES, SPRITES, charFrame, type Facing } from '../config/assets';
 import { RANK_BALANCE, STATION_COUNTS, rankIndex } from '../config/balance';
-import { SLOTS, itemById } from '../config/items';
 import { dispatcherSheetKey, playerSheetKey } from '../core/PlaceholderGenerator';
 import { DISPATCHER_POS, SUB_TYPE_KO } from '../config/subordinates';
 import { CHAR_H, CHAR_W, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
@@ -22,7 +21,7 @@ import { evaluateDay } from '../systems/EvaluationSystem';
 import { DELTA, VEHICLE_SIZE, applyUnlocks, interactTarget, parseMap, step, type Vec } from '../systems/Grid';
 import { amountMulFor, closeDayEvents, settleDay, targetMulFor } from '../systems/ProgressionSystem';
 import { dispatchEveryFor, dueBonusFor, lowMorale, praise, subInfo, toFor } from '../systems/SubordinateSystem';
-import { equipEffects } from '../systems/WardrobeSystem';
+import { equipEffects, outfitItems } from '../systems/WardrobeSystem';
 import { TaskSpawner } from '../systems/TaskSpawner';
 import { lateMinute } from '../systems/EventSystem';
 import type { EventDone, EventSceneData } from './EventScene';
@@ -154,11 +153,10 @@ export class OfficeScene extends Phaser.Scene {
     this.doorGlow = this.add.graphics().setDepth(0.5);
     this.highlight = this.add.graphics().setDepth(0.6);
     // 착용한 코스튬이 반영된 플레이어 시트 (조합마다 한 번만 생성)
-    const outfitItems = [...new Set(SLOTS.map((sl) => gameState.equipped[sl]).filter((v): v is string => !!v))].map(itemById);
     const player = spriteAt(this.pos);
     const boss = spriteAt(BOSS_HOME);
     const client = spriteAt(CLIENT_POS);
-    this.sprite = this.add.sprite(player.x, player.y, playerSheetKey(this, gameState.gender, outfitItems), charFrame('down', 0))
+    this.sprite = this.add.sprite(player.x, player.y, playerSheetKey(this, gameState.gender, outfitItems(gameState.equipped)), charFrame('down', 0))
       .setOrigin(0, 0).setDepth(this.pos.y);
     this.bossSprite = this.add.sprite(boss.x, boss.y, SPRITES.boss.key, charFrame('down', 0))
       .setOrigin(0, 0).setDepth(BOSS_HOME.y);

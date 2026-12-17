@@ -15,8 +15,8 @@ import { ScreenCanvas } from '../ui/ScreenCanvas';
 type Row = ResourceKey | 'BTN';
 const ROWS: Row[] = [...RESOURCE_KEYS, 'BTN'];
 /** 맨 아래 버튼 줄: 좌/우로 고른다 */
-const BTNS = ['출근하기', '부하 채용', '옷장'] as const;
-/** 채용/옷장 화면에 다녀와도 장바구니가 유지되도록 모듈에 보관한다 */
+const BTNS = ['출근하기', '부하 채용', '옷가게'] as const;
+/** 채용/옷가게 화면에 다녀와도 장바구니가 유지되도록 모듈에 보관한다 */
 let carryCart: Cart | null = null;
 const NAV_REPEAT_MS = 90;
 
