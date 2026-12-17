@@ -177,6 +177,21 @@ describe('차량 시연 주행 (고객사 회의 차고지 버전)', () => {
   });
 });
 
+describe('주행 목표 (회피/충돌 랜덤)', () => {
+  it('장애물은 5개이고, 목표는 회피 + 충돌 = 5 (충돌 1~3)', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const g = new DriveGame(new RNG(seed));
+      expect(g.total).toBe(5); expect(g.goalAvoid + g.goalHits).toBe(5);
+      expect(g.goalHits).toBeGreaterThanOrEqual(1); expect(g.goalHits).toBeLessThanOrEqual(3);
+    }
+  });
+  it('목표와 정확히 같으면 score 1, 한 개 벗어나면 0.8', () => {
+    const g = new DriveGame(new RNG(2));
+    g.passed = g.goalAvoid; g.hits = g.goalHits; expect(g.goalMet).toBe(true); expect(g.score).toBe(1);
+    g.passed -= 1; g.hits += 1; expect(g.goalMet).toBe(false); expect(g.score).toBeCloseTo(0.8);
+  });
+});
+
 describe('캐릭터와 코딩 입력', () => {
   it('새 게임 기본값과 세이브 복원에 성별과 이름이 들어간다', () => {
     const s = newGameState(); s.gender = 'F'; s.playerName = '송은지';

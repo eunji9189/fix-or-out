@@ -13,7 +13,7 @@ import {
 import { performanceScore, promotionScore, resolvePromotion } from '../systems/ProgressionSystem';
 import { equipEffects } from '../systems/WardrobeSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
-import { drawDriveRoad } from '../ui/drawDrive';
+import { drawDriveHud, drawDriveRoad } from '../ui/drawDrive';
 
 export interface EventDone { id: EventId; success: boolean; lines: string[] }
 export interface EventSceneData {
@@ -113,7 +113,7 @@ export class EventScene extends Phaser.Scene {
         g.update(Math.min(time - this.driveLast, 100));
         this.driveLast = time;
         if (g.done) {
-          this.driveBonus = g.ratio >= DRIVE_BONUS_RATIO;
+          this.driveBonus = g.score >= DRIVE_BONUS_RATIO;
           if (this.driveBonus) this.quiz.bonus += 1;
           this.phase = 'quiz'; this.choice = 0;
         }
@@ -156,7 +156,7 @@ export class EventScene extends Phaser.Scene {
     else if (d.id === 'EXEC') this.result = applyExecResult(gameState, this.quiz, d.clockMin ?? 0);
     else if (d.id === 'REPORT') this.result = applyReportResult(gameState, this.quiz);
     if (d.id === 'CLIENT' && d.venue === 'garage' && this.drive) {
-      this.result = { ...this.result, lines: [`시연 주행: 장애물 ${this.drive.passed}/${this.drive.total} 회피${this.driveBonus ? ' (답변 보너스 +1)' : ''}`, ...this.result.lines] };
+      this.result = { ...this.result, lines: [`시연 주행: 회피 ${this.drive.passed}/충돌 ${this.drive.hits} (목표 ${this.drive.goalAvoid}/${this.drive.goalHits})${this.driveBonus ? ' (답변 보너스 +1)' : ''}`, ...this.result.lines] };
     }
     else {
       const quizScore = Math.min(100, Math.round(quizRatio(this.quiz) * 100 * (1 + equipEffects(gameState).promoScore)));
@@ -212,14 +212,14 @@ export class EventScene extends Phaser.Scene {
         break;
       case 'driveReady':
         c.text('차량 시연 주행', 16, 40, '#93c5fd');
-        c.text('좌/우 방향키로 차선을 바꿔 장애물을 피하세요.', 16, 70, '#e5e7eb');
-        c.text(`장애물 ${DRIVE_TOTAL}개 중 ${Math.round(DRIVE_BONUS_RATIO * 100)}% 이상 피하면 질의 답변에 보너스가 붙습니다.`, 16, 88, '#e5e7eb');
+        c.text('좌/우 방향키로 차선을 바꿔, 왼쪽 위 목표대로 피하거나 부딪히세요.', 16, 70, '#e5e7eb');
+        c.text(`장애물 ${DRIVE_TOTAL}개, 목표에 거의 맞추면(오차 1개 이내) 질의 답변에 보너스가 붙습니다.`, 16, 88, '#e5e7eb');
         c.textRight('Space: 주행 시작', GAME_WIDTH - 8, 252, '#facc15', 9);
         break;
       case 'drive': {
         const g = this.drive!;
         drawDriveRoad(c, g, time, gameState.gender === 'F' ? '#f472b6' : '#3b82f6');
-        c.text(`회피 ${g.passed}   충돌 ${g.hits}`, 16, 40, '#e5e7eb');
+        drawDriveHud(c, g);
         c.textRight(`${Math.min(g.spawned, g.total)}/${g.total}`, GAME_WIDTH - 16, 40, '#9ca3af');
         if (this.previewDrive) c.text('좌/우: 차선 변경     Esc: 타이틀', 8, 252, '#94a3b8', 9);
         break;

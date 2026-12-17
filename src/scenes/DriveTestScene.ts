@@ -4,10 +4,9 @@ import { gameState } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { RNG } from '../core/RNG';
 import { DriveGame } from '../systems/EventSystem';
-import { drawDriveRoad } from '../ui/drawDrive';
+import { drawDriveHud, drawDriveRoad } from '../ui/drawDrive';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 
-export const DRIVE_TEST_OBSTACLES = 8;
 const READY_MS = 1200;
 const END_MS = 1400;
 
@@ -15,7 +14,7 @@ export interface DriveTestData {
   /** 끝났을 때 호출: ratio = 피한 장애물 비율(0~1), skipped = Esc로 건너뜀 */
   /** true: 근무 화면 없이 단독 실행(개발용 바로가기). 끝나면 개발용 메뉴로 돌아간다 */
   standalone?: boolean;
-  onDone: (r: { ratio: number; passed: number; total: number; skipped: boolean }) => void;
+  onDone: (r: { ratio: number; passed: number; hits: number; total: number; goalMet: boolean; skipped: boolean }) => void;
 }
 
 /**
@@ -39,7 +38,7 @@ export class DriveTestScene extends Phaser.Scene {
   create(): void {
     this.input2 = new InputManager(this);
     this.scr = new ScreenCanvas(this, 'scr_drivetest');
-    this.game0 = new DriveGame(new RNG(), DRIVE_TEST_OBSTACLES);
+    this.game0 = new DriveGame(new RNG());
     this.startAt = -1; this.endAt = 0; this.finished = false;
     this.draw(0);
   }
@@ -63,7 +62,7 @@ export class DriveTestScene extends Phaser.Scene {
   private finish(skipped: boolean): void {
     this.finished = true;
     const g = this.game0;
-    this.data0.onDone({ ratio: skipped ? 0 : g.ratio, passed: g.passed, total: g.total, skipped });
+    this.data0.onDone({ ratio: skipped ? 0 : g.score, passed: g.passed, hits: g.hits, total: g.total, goalMet: g.goalMet, skipped });
     if (this.data0.standalone) { this.scene.start('DevMenu'); return; }
     this.scene.stop();
     this.scene.resume('Office');
@@ -75,14 +74,14 @@ export class DriveTestScene extends Phaser.Scene {
     c.text('차량 시험: 주행 테스트', 8, 6, '#facc15', 14);
     c.rect(8, 26, GAME_WIDTH - 16, 1, '#475569');
     drawDriveRoad(c, g, time, gameState.gender === 'F' ? '#f472b6' : '#3b82f6');
-    c.text(`회피 ${g.passed}   충돌 ${g.hits}`, 16, 40, '#e5e7eb');
+    drawDriveHud(c, g);
     c.textRight(`${Math.min(g.spawned, g.total)}/${g.total}`, GAME_WIDTH - 16, 40, '#9ca3af');
     const ready = this.startAt >= 0 && time - this.startAt < READY_MS;
-    if (ready || this.startAt < 0) c.textCenter('좌/우 방향키로 장애물을 피하세요!', 130, '#ffffff');
+    if (ready || this.startAt < 0) c.textCenter('목표대로 피하거나 부딪히세요!', 130, '#ffffff');
     if (this.endAt) {
-      const pct = Math.round(g.ratio * 100);
+      const pct = Math.round(g.score * 100);
       c.rect(150, 110, 180, 44, '#0f172a');
-      c.textCenter(`${g.passed}/${g.total} 회피`, 118, pct >= 80 ? '#4ade80' : '#e5e7eb');
+      c.textCenter(g.goalMet ? '목표 달성!' : `회피 ${g.passed} / 충돌 ${g.hits}`, 118, g.goalMet ? '#4ade80' : '#e5e7eb');
       c.textCenter(pct > 0 ? `시험 시간 ${Math.round(pct * 0.6)}% 단축` : '단축 없음', 136, '#facc15', 9);
     }
     c.text('좌/우: 차선 이동     Esc: 건너뛰기', 8, 252, '#64748b', 9);

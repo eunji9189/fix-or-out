@@ -8,12 +8,10 @@ import { InputManager } from '../core/InputManager';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 import type { DriveTestData } from './DriveTestScene';
 import type { EndSceneData } from './EndScene';
-import type { EventSceneData } from './EventScene';
 
 const BUTTONS = [
   ...RANKS.map((rank) => ({ label: `${RANK_KO[rank]}로 시작`, rank, scene: 'Prep' } as const)),
-  { label: '고객사 차량 주행 테스트', rank: 'PRINCIPAL', scene: 'Event' },
-  { label: '차량 시험 주행 미니게임', rank: 'RESEARCHER', scene: 'DriveTest' },
+  { label: '차량 주행 테스트 (회피/충돌)', rank: 'RESEARCHER', scene: 'DriveTest' },
   { label: '해고 장면 (권고사직)', rank: 'RESEARCHER', scene: 'End', kind: 'out' },
   { label: '게임 클리어 (본부장 엔딩)', rank: 'DIVISION_HEAD', scene: 'End', kind: 'ending' },
 ] as const;
@@ -58,10 +56,7 @@ export class DevMenuScene extends Phaser.Scene {
   private open(index: number): void {
     const button = BUTTONS[index];
     startDevRun(button.rank);
-    if (button.scene === 'Event') {
-      const data: EventSceneData = { id: 'CLIENT', venue: 'garage', overlay: false, previewDrive: true, onDone: () => {} };
-      this.scene.start('Event', data);
-    } else if (button.scene === 'DriveTest') {
+    if (button.scene === 'DriveTest') {
       const data: DriveTestData = { standalone: true, onDone: () => {} };
       this.scene.start('DriveTest', data);
     } else if (button.scene === 'End') {

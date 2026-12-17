@@ -536,7 +536,7 @@ export class OfficeScene extends Phaser.Scene {
     const data: DriveTestData = {
       onDone: (res) => {
         const skip = res.skipped ? 0 : this.world.applyDriveTest(task, res.ratio);
-        this.pendingToast = res.skipped ? '주행 테스트를 건너뛰었습니다' : `주행 테스트 ${res.passed}/${res.total} 회피${skip > 0 ? `: 시험 시간 ${Math.round(skip)}분 단축` : ''}`;
+        this.pendingToast = res.skipped ? '주행 테스트를 건너뛰었습니다' : `주행 테스트 ${res.goalMet ? '목표 달성' : `회피 ${res.passed}/충돌 ${res.hits}`}${skip > 0 ? `: 시험 시간 ${Math.round(skip)}분 단축` : ''}`;
       },
     };
     this.scene.pause();
