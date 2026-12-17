@@ -416,9 +416,9 @@ export function drawPanel(c: Ctx, x: number, y: number, w: number, h: number, op
 
 /** 화면 전체 액자 (맨 위에 덮는다) */
 export function drawScreenFrame(c: Ctx): void {
-  drawPanel(c, 0, 0, W, H, { solid: false, border: 6 });
-  for (let x = 24; x < W - 12; x += 24) { fillR(c, x, 2, 2, 2, '#e8f4ff'); fillR(c, x, H - 4, 2, 2, '#e8f4ff'); } // 리벳
-  for (let y = 24; y < H - 12; y += 24) { fillR(c, 2, y, 2, 2, '#e8f4ff'); fillR(c, W - 4, y, 2, 2, '#e8f4ff'); }
+  drawPanel(c, 0, 0, W, H, { solid: false, border: 4 });
+  for (let x = 24; x < W - 12; x += 24) { fillR(c, x, 2, 2, 1, '#e8f4ff'); fillR(c, x, H - 3, 2, 1, '#e8f4ff'); } // 리벳
+  for (let y = 24; y < H - 12; y += 24) { fillR(c, 2, y, 1, 2, '#e8f4ff'); fillR(c, W - 3, y, 1, 2, '#e8f4ff'); }
 }
 
 // ---------------------------------------------------------------- 메뉴

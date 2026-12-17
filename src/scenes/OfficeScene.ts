@@ -283,7 +283,7 @@ export class OfficeScene extends Phaser.Scene {
     // 항목 수(개발용 항목 포함)에 맞춰 패널 높이와 안내 줄 위치를 정한다
     const items = this.pauseItems();
     const hintY = 116 + items.length * 18 + 4;
-    c.rect(110, 80, 260, hintY + 18 - 80, '#1b2a41').rect(110, 80, 260, 2, '#facc15');
+    c.panel(110, 80, 260, hintY + 18 - 80);
     c.textCenter('일시정지', 92, '#facc15', 14);
     items.forEach((it, i) => {
       const sel = i === this.pauseRow;
@@ -430,7 +430,7 @@ export class OfficeScene extends Phaser.Scene {
     this.keySig = sig;
     const n = t.typeSeq.length, bw = 28, gap = 6, W = n * bw + (n - 1) * gap + 24, x0 = Math.floor((GAME_WIDTH - W) / 2), y0 = 60;
     const c = this.keyScr.clear();
-    c.rect(x0, y0, W, 62, '#0f172a').rect(x0, y0, W, 2, '#67e8f9');
+    c.panel(x0, y0, W, 62);
     c.textCenter('코딩 중! 순서대로 누르세요', y0 + 8, '#67e8f9', 9);
     t.typeSeq.forEach((k, i) => {
       const bx = x0 + 12 + i * (bw + gap), by = y0 + 26;
@@ -444,7 +444,7 @@ export class OfficeScene extends Phaser.Scene {
 
   private drawChoice(): void {
     const c = this.clientScr.clear('rgba(0,0,0,0.6)');
-    c.rect(90, 70, 300, 120, '#1b2a41').rect(90, 70, 300, 2, '#a855f7');
+    c.panel(90, 70, 300, 120);
     c.textCenter('고객: 안녕하세요, 신제품 건으로 찾아왔습니다.', 82, '#e9d5ff', 9);
     c.textCenter('어디서 이야기를 나눌까요?', 96, '#e5e7eb', 9);
     CLIENT_ITEMS.forEach((it, i) => c.textCenter(`${i === this.choiceRow ? '> ' : '   '}${it}`, 120 + i * 18, i === this.choiceRow ? '#ffffff' : '#94a3b8'));
