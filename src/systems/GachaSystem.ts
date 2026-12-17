@@ -1,10 +1,10 @@
-/** 코스튬 뽑기: 뽑기 전용 세트는 각각 GACHA_SPECIAL_RATE, 나머지 확률은 값싼 상점 아이템이 나눈다. */
-import { GACHA_CHEAP_MAX_PRICE, GACHA_COST, GACHA_DUP_REFUND, GACHA_SPECIAL_IDS, GACHA_SPECIAL_RATE } from '../config/gacha';
+/** 코스튬 뽑기: 뽑기 전용 세트는 각각 GACHA_SPECIAL_RATE(희귀는 GACHA_RARE_RATE), 나머지 확률은 값싼 상점 아이템이 나눈다. */
+import { GACHA_CHEAP_MAX_PRICE, GACHA_COST, GACHA_DUP_REFUND, GACHA_RARE_RATE, GACHA_SPECIAL_IDS, GACHA_SPECIAL_RATE } from '../config/gacha';
 import { STORE_ITEMS, itemById, type Item } from '../config/items';
 import type { GameState } from '../core/GameState';
 import { RNG } from '../core/RNG';
 
-export interface GachaEntry { item: Item; rate: number; special: boolean }
+export interface GachaEntry { item: Item; rate: number; special: boolean; rare: boolean }
 
 export interface GachaResult {
   item: Item;
@@ -15,10 +15,13 @@ export interface GachaResult {
 
 /** 뽑기 목록과 확률 (합계 1) */
 export function gachaPool(): GachaEntry[] {
-  const specials = GACHA_SPECIAL_IDS.map((id) => ({ item: itemById(id), rate: GACHA_SPECIAL_RATE, special: true }));
+  const specials = GACHA_SPECIAL_IDS.map((id) => {
+    const rare = id in GACHA_RARE_RATE;
+    return { item: itemById(id), rate: rare ? GACHA_RARE_RATE[id] : GACHA_SPECIAL_RATE, special: true, rare };
+  });
   const cheap = STORE_ITEMS.filter((it) => it.price <= GACHA_CHEAP_MAX_PRICE);
-  const rest = Math.max(0, 1 - specials.length * GACHA_SPECIAL_RATE);
-  return [...specials, ...cheap.map((item) => ({ item, rate: rest / cheap.length, special: false }))];
+  const rest = Math.max(0, 1 - specials.reduce((a, e) => a + e.rate, 0));
+  return [...specials, ...cheap.map((item) => ({ item, rate: rest / cheap.length, special: false, rare: false }))];
 }
 
 export function gachaBlockedReason(s: GameState): string | null {

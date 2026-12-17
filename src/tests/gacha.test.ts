@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GACHA_CHEAP_MAX_PRICE, GACHA_COST, GACHA_DUP_REFUND, GACHA_SPECIAL_IDS } from '../config/gacha';
+import { GACHA_CHEAP_MAX_PRICE, GACHA_COST, GACHA_DUP_REFUND, GACHA_RARE_RATE, GACHA_SPECIAL_IDS } from '../config/gacha';
 import { STORE_ITEMS, itemById } from '../config/items';
 import { newGameState } from '../core/GameState';
 import { RNG } from '../core/RNG';
@@ -7,15 +7,19 @@ import { gachaBlockedReason, gachaPool, pullGacha } from '../systems/GachaSystem
 import { buyBlockedReason } from '../systems/WardrobeSystem';
 
 describe('코스튬 뽑기', () => {
-  it('특별 코스튬 7종은 각각 10%, 나머지 30%는 값싼 상점 아이템이 나눈다', () => {
+  it('희귀(산타걸, 클로이)는 5%로 맨 위, 나머지 특별 코스튬은 10%, 남는 40%는 값싼 상점 아이템이 나눈다', () => {
     const pool = gachaPool();
     const specials = pool.filter((e) => e.special);
     expect(specials.map((e) => e.item.id)).toEqual([...GACHA_SPECIAL_IDS]);
-    for (const e of specials) expect(e.rate).toBeCloseTo(0.1);
+    expect(specials.slice(0, 2).map((e) => e.item.id)).toEqual(['gacha_santa', 'gacha_cloi']);
+    for (const e of specials) {
+      expect(e.rare).toBe(e.item.id in GACHA_RARE_RATE);
+      expect(e.rate).toBeCloseTo(e.rare ? 0.05 : 0.1);
+    }
     const cheap = pool.filter((e) => !e.special);
     expect(cheap.length).toBeGreaterThan(0);
     for (const e of cheap) expect(e.item.price).toBeLessThanOrEqual(GACHA_CHEAP_MAX_PRICE);
-    expect(cheap.reduce((a, e) => a + e.rate, 0)).toBeCloseTo(0.3);
+    expect(cheap.reduce((a, e) => a + e.rate, 0)).toBeCloseTo(0.4);
     expect(pool.reduce((a, e) => a + e.rate, 0)).toBeCloseTo(1);
   });
 
@@ -57,12 +61,12 @@ describe('코스튬 뽑기', () => {
     expect(s.money).toBe(GACHA_COST - 1);
   });
 
-  it('많이 뽑으면 특별 코스튬 비율이 약 70%다', () => {
+  it('많이 뽑으면 특별 코스튬 비율이 약 60%다', () => {
     const rng = new RNG(42);
     let special = 0;
     const n = 20_000;
     for (let i = 0; i < n; i++) if (rng.pickWeighted(gachaPool(), (e) => e.rate).special) special++;
-    expect(special / n).toBeGreaterThan(0.67);
-    expect(special / n).toBeLessThan(0.73);
+    expect(special / n).toBeGreaterThan(0.57);
+    expect(special / n).toBeLessThan(0.63);
   });
 });
