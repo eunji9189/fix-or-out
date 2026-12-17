@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CHAR_W, GAME_WIDTH } from '../config/constants';
-import { GACHA_COST, GACHA_DUP_REFUND } from '../config/gacha';
+import { GACHA_COST, GACHA_DUP_REFUND, GACHA_RARE_RATE } from '../config/gacha';
 import { EFFECT_KO, MINUTE_EFFECTS, type EffectKind, type Item } from '../config/items';
 import { gameState, type GameState } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
@@ -8,6 +8,7 @@ import { drawCharFrame, lookWithOutfit, playerLook } from '../core/PixelArt';
 import { money } from '../core/format';
 import { gachaBlockedReason, gachaPool, pullGacha, type GachaResult } from '../systems/GachaSystem';
 import { equipItem, isEquipped, isOwned, outfitItems, tryOnItem } from '../systems/WardrobeSystem';
+import { GACHA_ROLL_MS, GACHA_SKIP_AFTER_MS, drawGachaPull, drawRevealFx, type GachaTier } from '../ui/GachaAnim';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 
 const GOLD = '#f6cd8c';
@@ -15,7 +16,6 @@ const LILAC = '#d8bbff';
 const PINK = '#ff9cc8';
 const MUTED = '#a0aac2';
 const RARE_SHINE = ['#ffd56b', '#ffb0d8', '#d8bbff', '#9fe6ff', '#ffb0d8'];
-const REVEAL_MS = 700;
 const NAV_MS = 100;
 const SHOWCASE_MS = 1800; // 광고처럼 혼자 코스튬을 돌려 보여 주는 간격 (방향키를 누르면 멈춘다)
 const FRAME_MS = 120; // 반짝임 다시 그리기 간격
@@ -35,7 +35,9 @@ export class GachaScene extends Phaser.Scene {
   private controls!: InputManager;
   private scr!: ScreenCanvas;
   private result: GachaResult | null = null;
-  private revealAt = 0; // 이 시각까지는 뽑는 중 연출
+  private startAt = 0; // 뽑기 연출 시작 시각
+  private revealAt = 0; // 이 시각까지는 뽑는 중 연출 (이후 결과 공개)
+  private tier: GachaTier = 'normal';
   private rolling = false;
   private msg = '';
   private pulls = 0;
@@ -66,7 +68,8 @@ export class GachaScene extends Phaser.Scene {
 
   update(time: number): void {
     if (this.rolling) {
-      if (time >= this.revealAt) { this.rolling = false; this.controls.reset(); }
+      if (this.controls.consumeAction() && time - this.startAt >= GACHA_SKIP_AFTER_MS) this.revealAt = time; // Space: 연출 건너뛰기
+      if (time >= this.revealAt) { this.rolling = false; this.revealAt = time; this.controls.reset(); }
       this.draw(time);
       return;
     }
@@ -74,7 +77,7 @@ export class GachaScene extends Phaser.Scene {
       this.scene.start('Store');
       return;
     }
-    let redraw = time - this.lastFrame >= FRAME_MS;
+    let redraw = time - this.lastFrame >= (this.result && time - this.revealAt < 2400 ? 30 : FRAME_MS);
     const count = this.specials.length;
     const dir = time - this.lastNav >= NAV_MS ? this.controls.pollMove(time) : null;
     if (dir === 'up' || dir === 'down') {
@@ -106,8 +109,11 @@ export class GachaScene extends Phaser.Scene {
     this.result = pullGacha(gameState);
     this.pulls += 1;
     this.msg = '';
+    const r = this.result;
+    this.tier = !r.special ? 'normal' : r.item.id in GACHA_RARE_RATE ? 'rare' : 'special';
     this.rolling = true;
-    this.revealAt = time + REVEAL_MS;
+    this.startAt = time;
+    this.revealAt = time + GACHA_ROLL_MS[this.tier];
   }
 
   private wear(): void {
@@ -157,8 +163,8 @@ export class GachaScene extends Phaser.Scene {
 
     // ---- 오른쪽: 광고 + 미리 입어보기 / 뽑는 중 / 결과 ----
     c.rect(230, 38, 238, 200, '#20273b');
-    if (this.rolling) this.drawRolling(time);
-    else if (this.result) this.drawResult(this.result);
+    if (this.rolling) drawGachaPull(c, time - this.startAt, this.tier, time);
+    else if (this.result) this.drawResult(this.result, time);
     else this.drawPreview(time, specials[this.row].item);
 
     if (this.msg) c.text(this.msg, 12, 242, GOLD, 9);
@@ -206,16 +212,7 @@ export class GachaScene extends Phaser.Scene {
     c.textCenter(isOwned(s, it.id) ? '보유 중  /  Space로 다른 코스튬 뽑기' : 'Space로 뽑아 보세요!', 222, blink ? GOLD : '#ffe7b0', 9, 349);
   }
 
-  private drawRolling(time: number): void {
-    const c = this.scr;
-    const dots = '.'.repeat(1 + (Math.floor(time / 120) % 3));
-    const flash = Math.floor(time / 90) % 2 === 0;
-    c.rect(300, 70, 98, 110, flash ? '#3a3260' : '#2b3250');
-    c.textCenter('?', 115, flash ? GOLD : LILAC, 14, 349);
-    c.textCenter(`뽑는 중${dots}`, 196, '#f7eeff', 11, 349);
-  }
-
-  private drawResult(r: GachaResult): void {
+  private drawResult(r: GachaResult, time: number): void {
     const c = this.scr;
     const s = gameState;
     if (r.special) c.rect(230, 38, 238, 2, GOLD);
@@ -228,5 +225,6 @@ export class GachaScene extends Phaser.Scene {
       c.textCenter(effectText(k, v), 188 + i * 11, '#a6e7c1', 9, 349);
     });
     c.textRight(`${this.pulls}회째  /  상하: 미리보기로`, 462, 226, MUTED, 7);
+    drawRevealFx(c, time - this.revealAt, r.special, r.item.id in GACHA_RARE_RATE, time);
   }
 }
