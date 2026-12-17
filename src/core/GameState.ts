@@ -50,6 +50,7 @@ export interface GameState {
   officeTheme: OfficeThemeId;
   ownedOfficeThemes: OfficeThemeId[];
   gender: Gender;
+  baseHair: string; // 캐릭터 만들기에서 고른 기본 머리 (HairArt.BASE_HAIRS, 비어 있으면 성별 기본값)
   playerName: string;
   // ---- M7 ----
   clientSuccess: number; // 고객사 회의 성공 누적
@@ -67,7 +68,7 @@ export function newGameState(): GameState {
     day: 1, rank: 'RESEARCHER', reputation: START_REPUTATION, streakDays: 0, bossTrust: START_BOSS_TRUST,
     teamBudget: START_BUDGET, resources: { ...START_RESOURCES }, history: [],
     money: START_MONEY, skillXp: emptySkills(), stamina: START_STAMINA, maxStamina: START_STAMINA, stress: 0,
-    eduDone: 0, reportSuccess: 0, promotionCooldown: 0, subs: [], nextSubId: 1, dispatcher: null, owned: [], equipped: {}, officeTheme: 'default', ownedOfficeThemes: [], gender: 'M', playerName: '신입', clientSuccess: 0, execSuccess: 0, lowRepDays: 0, sCount: 0, maxRep: START_REPUTATION, moveBuff: false, intelXp: 0, today: newToday(),
+    eduDone: 0, reportSuccess: 0, promotionCooldown: 0, subs: [], nextSubId: 1, dispatcher: null, owned: [], equipped: {}, officeTheme: 'default', ownedOfficeThemes: [], gender: 'M', baseHair: '', playerName: '신입', clientSuccess: 0, execSuccess: 0, lowRepDays: 0, sCount: 0, maxRep: START_REPUTATION, moveBuff: false, intelXp: 0, today: newToday(),
   };
 }
 
