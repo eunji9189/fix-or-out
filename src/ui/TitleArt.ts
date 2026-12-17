@@ -387,38 +387,50 @@ export function drawTitleText(c: Ctx, text: string, cx: number, y: number, scale
 
 // ---------------------------------------------------------------- 블루 테두리 패널
 const GOLD = ['#fff3b0', '#ffd24d', '#b8791b'];
-function stud(c: Ctx, cx: number, cy: number): void {
-  fillR(c, cx - 2, cy - 3, 5, 7, '#0a1d4f'); fillR(c, cx - 3, cy - 2, 7, 5, '#0a1d4f');
+
+/** 테두리 색 한 벌. 기본은 파랑이고, 근무 화면은 사무실 테마마다 다른 색을 쓴다. */
+export interface FramePalette { out: string; hi: string; mid: string; dark: string; line: string; fill: string; band: string; top: string; rivet: string }
+export const BLUE_FRAME: FramePalette = { out: '#06102e', hi: '#c9e8ff', mid: '#4a95f0', dark: '#1a3f8c', line: '#0a1d4f', fill: '#173f8f', band: '#1b4a9e', top: '#4d93f0', rivet: '#e8f4ff' };
+const FRAMES: Record<string, FramePalette> = {
+  default: BLUE_FRAME,
+  sunset: { out: '#2e1206', hi: '#ffe6bf', mid: '#f0963f', dark: '#9a4f1c', line: '#4a200a', fill: '#6b2f12', band: '#7a3a18', top: '#f0963f', rivet: '#fff3dc' },
+  magic: { out: '#160a33', hi: '#e9dcff', mid: '#a176f0', dark: '#52308f', line: '#25104f', fill: '#33196b', band: '#3d2080', top: '#a176f0', rivet: '#f3eaff' },
+  christmas: { out: '#2a0a10', hi: '#ffe4e4', mid: '#dc4b55', dark: '#1f6b3c', line: '#3a0f16', fill: '#4f1820', band: '#5c1d27', top: '#dc4b55', rivet: '#e6ffe9' },
+};
+export const framePalette = (themeId?: string): FramePalette => FRAMES[themeId ?? 'default'] ?? BLUE_FRAME;
+
+function stud(c: Ctx, cx: number, cy: number, line = '#0a1d4f'): void {
+  fillR(c, cx - 2, cy - 3, 5, 7, line); fillR(c, cx - 3, cy - 2, 7, 5, line);
   fillR(c, cx - 1, cy - 2, 3, 5, GOLD[1]); fillR(c, cx - 2, cy - 1, 5, 3, GOLD[1]);
   fillR(c, cx - 1, cy - 2, 1, 1, GOLD[0]); fillR(c, cx, cy - 1, 1, 1, GOLD[0]); fillR(c, cx + 1, cy + 1, 1, 2, GOLD[2]); fillR(c, cx - 1, cy + 2, 2, 1, GOLD[2]);
 }
 
 /** 푸른 이중 테두리 패널. 모서리마다 금 장식. solid=false면 테두리만 그린다(화면 전체 액자용). */
-export function drawPanel(c: Ctx, x: number, y: number, w: number, h: number, opts: { solid?: boolean; border?: number; studs?: boolean } = {}): void {
-  const { solid = true, border = 4, studs = true } = opts;
+export function drawPanel(c: Ctx, x: number, y: number, w: number, h: number, opts: { solid?: boolean; border?: number; studs?: boolean; pal?: FramePalette } = {}): void {
+  const { solid = true, border = 4, studs = true, pal = BLUE_FRAME } = opts;
   const chop = (ix: number, col: string): void => { // 모서리 한 칸을 깎은 사각형 테두리 한 겹
     fillR(c, x + ix + 1, y + ix, w - ix * 2 - 2, 1, col); fillR(c, x + ix + 1, y + h - ix - 1, w - ix * 2 - 2, 1, col);
     fillR(c, x + ix, y + ix + 1, 1, h - ix * 2 - 2, col); fillR(c, x + w - ix - 1, y + ix + 1, 1, h - ix * 2 - 2, col);
   };
   const band = (ix0: number, n: number, col: string): void => { for (let i = 0; i < n; i++) chop(ix0 + i, col); };
   if (solid) {
-    fillR(c, x + 1, y + 1, w - 2, h - 2, '#173f8f');
-    for (let yy = y + border + 1; yy < y + h - border - 1; yy += 4) fillR(c, x + border + 1, yy, w - border * 2 - 2, 2, '#1b4a9e'); // 은은한 가로 띠
-    fillR(c, x + border + 1, y + border + 1, w - border * 2 - 2, 1, '#4d93f0');
+    fillR(c, x + 1, y + 1, w - 2, h - 2, pal.fill);
+    for (let yy = y + border + 1; yy < y + h - border - 1; yy += 4) fillR(c, x + border + 1, yy, w - border * 2 - 2, 2, pal.band); // 은은한 가로 띠
+    fillR(c, x + border + 1, y + border + 1, w - border * 2 - 2, 1, pal.top);
   }
-  chop(0, '#06102e');
-  band(1, 1, '#c9e8ff');
-  band(2, border - 3 > 0 ? border - 3 : 1, '#4a95f0');
-  band(border - 1, 1, '#1a3f8c');
-  chop(border, '#0a1d4f');
-  if (studs) { stud(c, x + 3, y + 3); stud(c, x + w - 4, y + 3); stud(c, x + 3, y + h - 4); stud(c, x + w - 4, y + h - 4); }
+  chop(0, pal.out);
+  band(1, 1, pal.hi);
+  band(2, border - 3 > 0 ? border - 3 : 1, pal.mid);
+  band(border - 1, 1, pal.dark);
+  chop(border, pal.line);
+  if (studs) { const l = pal.line; stud(c, x + 3, y + 3, l); stud(c, x + w - 4, y + 3, l); stud(c, x + 3, y + h - 4, l); stud(c, x + w - 4, y + h - 4, l); }
 }
 
 /** 화면 전체 액자 (맨 위에 덮는다) */
-export function drawScreenFrame(c: Ctx): void {
-  drawPanel(c, 0, 0, W, H, { solid: false, border: 4 });
-  for (let x = 24; x < W - 12; x += 24) { fillR(c, x, 2, 2, 1, '#e8f4ff'); fillR(c, x, H - 3, 2, 1, '#e8f4ff'); } // 리벳
-  for (let y = 24; y < H - 12; y += 24) { fillR(c, 2, y, 1, 2, '#e8f4ff'); fillR(c, W - 3, y, 1, 2, '#e8f4ff'); }
+export function drawScreenFrame(c: Ctx, pal: FramePalette = BLUE_FRAME): void {
+  drawPanel(c, 0, 0, W, H, { solid: false, border: 4, pal });
+  for (let x = 24; x < W - 12; x += 24) { fillR(c, x, 2, 2, 1, pal.rivet); fillR(c, x, H - 3, 2, 1, pal.rivet); } // 리벳
+  for (let y = 24; y < H - 12; y += 24) { fillR(c, 2, y, 1, 2, pal.rivet); fillR(c, W - 3, y, 1, 2, pal.rivet); }
 }
 
 // ---------------------------------------------------------------- 메뉴
@@ -481,4 +493,14 @@ export function drawTitleScreen(c: Ctx, t: number, o: { items: MenuItem[]; row: 
   drawMenu(c, o.items, o.row, t);
   drawBottomBar(c, o.hint ?? '위/아래: 선택     Space: 확인', o.status, o.statusColor);
   drawScreenFrame(c);
+}
+
+/** 근무 화면 HUD 글씨 뒤에 까는 작은 플레이트 (LabelText 배경). 글씨는 위에 따로 그린다. */
+export function drawHudPlate(c: Ctx, w: number, h: number, pal: FramePalette = BLUE_FRAME): void {
+  fillR(c, 0, 0, w, h, pal.out);
+  fillR(c, 1, 1, w - 2, h - 2, pal.mid);
+  fillR(c, 2, 2, w - 4, h - 4, pal.fill);
+  fillR(c, 2, 2, w - 4, 1, pal.top);
+  c.clearRect(0, 0, 1, 1); c.clearRect(w - 1, 0, 1, 1); c.clearRect(0, h - 1, 1, 1); c.clearRect(w - 1, h - 1, 1, 1); // 네 귀퉁이를 깎는다
+  fillR(c, 1, 1, 1, 1, GOLD[1]); fillR(c, w - 2, 1, 1, 1, GOLD[1]); fillR(c, 1, h - 2, 1, 1, GOLD[1]); fillR(c, w - 2, h - 2, 1, 1, GOLD[1]);
 }

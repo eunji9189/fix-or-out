@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { drawHudPlate, type FramePalette } from '../ui/TitleArt';
 import { drawLabel, labelWidth } from './Font';
 
 const H = 16;
@@ -15,7 +16,7 @@ export class LabelText {
    * @param rightAlign true면 x를 오른쪽 끝 기준으로 삼는다
    */
   constructor(scene: Phaser.Scene, key: string, private maxWidth: number, private x: number, y: number,
-    private color = '#ffffff', private rightAlign = false) {
+    private color = '#ffffff', private rightAlign = false, private plate?: FramePalette) {
     if (scene.textures.exists(key)) scene.textures.remove(key);
     this.tex = scene.textures.createCanvas(key, maxWidth, H) as Phaser.Textures.CanvasTexture;
     this.image = scene.add.image(x, y, key).setOrigin(0).setScrollFactor(0);
@@ -33,8 +34,8 @@ export class LabelText {
     ctx.clearRect(0, 0, this.maxWidth, H);
     if (text) {
       const w = Math.min(this.maxWidth, labelWidth(text, 11) + PAD * 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.65)';
-      ctx.fillRect(0, 0, w, H);
+      if (this.plate) drawHudPlate(ctx, w, H, this.plate);
+      else { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(0, 0, w, H); }
       drawLabel(ctx, text, PAD, 1, this.color, 11);
       if (this.rightAlign) this.image.setX(this.x - w);
     }

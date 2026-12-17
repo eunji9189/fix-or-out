@@ -6,7 +6,7 @@ import { LOOKS } from '../../src/core/PixelArt';
 import { CYCLE_MS, defaultCast, drawBottomBar, drawPanel, drawScreenFrame, drawSkyOnly, drawTitleScreen, drawTitleText } from '../../src/ui/TitleArt';
 import { drawLabel } from '../../src/core/Font';
 
-const items = [{ label: '새 게임' }, { label: '이어하기' }, { label: '명예의 전당' }, { label: '로그인 / 가입 (이메일)', accent: false }];
+const items = [{ label: '새 게임' }, { label: '이어하기' }, { label: '명예의 전당' }, { label: '로그인 / 가입', accent: false }];
 let cast = defaultCast(LOOKS.playerM);
 let row = 0, paused = false, clock = 0, last = performance.now();
 

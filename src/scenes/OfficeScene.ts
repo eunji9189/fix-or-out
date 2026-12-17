@@ -30,6 +30,7 @@ import type { EventDone, EventSceneData } from './EventScene';
 import type { DriveTestData } from './DriveTestScene';
 import { TaskWorld, type ActionResult } from '../systems/TaskStateMachine';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
+import { framePalette } from '../ui/TitleArt';
 import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
 
 const STEP_MS = 100; // 한 칸 이동 시간 (운동 효과가 있으면 5% 빨라진다)
@@ -64,6 +65,7 @@ export class OfficeScene extends Phaser.Scene {
   private bubbles!: TaskBubbles;
   private subG!: Phaser.GameObjects.Graphics; // 부하 사기 막대
   private pauseScr!: ScreenCanvas;
+  private frameScr!: ScreenCanvas;
   private clientSprite!: Phaser.GameObjects.Sprite;
   private clientScr!: ScreenCanvas;
   private keyScr!: ScreenCanvas;
@@ -175,14 +177,18 @@ export class OfficeScene extends Phaser.Scene {
     this.subG = this.add.graphics().setDepth(590);
 
     this.input2 = new InputManager(this);
-    const bottomY = GAME_HEIGHT - 17;
-    this.status = new LabelText(this, 'lbl_status', 270, 2, bottomY);
-    this.res = new LabelText(this, 'lbl_res', 200, GAME_WIDTH - 2, bottomY, '#ffffff', true);
-    this.toast = new LabelText(this, 'lbl_toast', 300, 2, bottomY - 18, '#fde68a');
-    this.hudLeft = new LabelText(this, 'lbl_hudl', 200, 2, 2);
-    this.hud = new LabelText(this, 'lbl_hud', 250, GAME_WIDTH - 2, 2, '#ffffff', true);
-    this.vit = new LabelText(this, 'lbl_vit', 170, GAME_WIDTH - 2, bottomY - 18, '#ffffff', true);
-    this.hint = new LabelText(this, 'lbl_hint', 300, 2, bottomY - 36, '#67e8f9');
+    // 테마 색 액자(5px) 안쪽에 HUD를 둬서 테두리와 겹치지 않게 한다
+    const pal = framePalette(gameState.officeTheme);
+    const IN = 5, bottomY = GAME_HEIGHT - IN - 16;
+    this.status = new LabelText(this, 'lbl_status', 270, IN, bottomY, '#ffffff', false, pal);
+    this.res = new LabelText(this, 'lbl_res', 200, GAME_WIDTH - IN, bottomY, '#ffffff', true, pal);
+    this.toast = new LabelText(this, 'lbl_toast', 300, IN, bottomY - 18, '#fde68a', false, pal);
+    this.hudLeft = new LabelText(this, 'lbl_hudl', 200, IN, IN, '#ffffff', false, pal);
+    this.hud = new LabelText(this, 'lbl_hud', 250, GAME_WIDTH - IN, IN, '#ffffff', true, pal);
+    this.vit = new LabelText(this, 'lbl_vit', 170, GAME_WIDTH - IN, bottomY - 18, '#ffffff', true, pal);
+    this.hint = new LabelText(this, 'lbl_hint', 300, IN, bottomY - 36, '#67e8f9', false, pal);
+    this.frameScr = new ScreenCanvas(this, 'scr_office_frame').frame(pal).refresh();
+    this.frameScr.image.setDepth(1100);
     for (const l of [this.status, this.toast, this.hud, this.hudLeft, this.res, this.vit, this.hint]) l.image.setDepth(1000);
     const onResume = (): void => this.input2.reset(); // 이벤트 화면에서 돌아오면 쌓인 입력을 비운다
     this.events.on(Phaser.Scenes.Events.RESUME, onResume);

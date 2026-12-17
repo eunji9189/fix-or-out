@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { drawLabel, labelWidth, type FontSize } from '../core/Font';
 import { drawText, textWidth } from '../core/PixelFont';
-import { drawPanel, drawScreenFrame } from './TitleArt';
+import { drawPanel, drawScreenFrame, type FramePalette } from './TitleArt';
 
 /**
  * 메뉴 화면 공통 블루톤. 각 화면은 예전 남색(슬레이트) 색 이름을 그대로 쓰고, 여기서 한 번에 블루 팔레트로 바꿔 그린다.
@@ -23,6 +23,7 @@ export class ScreenCanvas {
   private tex: Phaser.Textures.CanvasTexture;
   private ctx: CanvasRenderingContext2D;
   private framed = false;
+  private framePal?: FramePalette;
 
   constructor(scene: Phaser.Scene, key: string, readonly w = GAME_WIDTH, readonly h = GAME_HEIGHT, x = 0, y = 0) {
     if (scene.textures.exists(key)) scene.textures.remove(key);
@@ -41,7 +42,7 @@ export class ScreenCanvas {
     return this;
   }
   /** 이 화면에 금장식 액자를 두른다 (refresh 때 맨 위에 덮는다) */
-  frame(): this { this.framed = true; return this; }
+  frame(pal?: FramePalette): this { this.framed = true; this.framePal = pal; return this; }
   /** 푸른 이중 테두리 패널 */
   panel(x: number, y: number, w: number, h: number): this {
     drawPanel(this.ctx, x, y, w, h);
@@ -111,7 +112,7 @@ export class ScreenCanvas {
     return this;
   }
   refresh(): this {
-    if (this.framed) drawScreenFrame(this.ctx);
+    if (this.framed) drawScreenFrame(this.ctx, this.framePal);
     this.tex.refresh();
     return this;
   }

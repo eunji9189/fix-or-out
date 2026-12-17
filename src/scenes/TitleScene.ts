@@ -107,7 +107,7 @@ export class TitleScene extends Phaser.Scene {
       { label: '새 게임' },
       { label: this.canContinue ? '이어하기' : '이어하기 (세이브 없음)', dim: !this.canContinue },
       { label: '명예의 전당' },
-      { label: acc ? '내 계정' : '로그인 / 가입 (이메일)' },
+      { label: acc ? '내 계정' : '로그인 / 가입' },
     ];
     if (devAccess()) items.push({ label: '개발용 바로가기', accent: true });
     this.row = Math.min(this.row, items.length - 1);
