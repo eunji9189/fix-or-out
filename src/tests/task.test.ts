@@ -66,6 +66,14 @@ describe('TaskWorld 상태 머신', () => {
     expect(w.carried?.state).toBe('CARRIED');
     expect(w.pressInbox().code).toBe('HANDS_FULL');
   });
+  it('들고 있는 업무를 취소하면 지시함으로 돌아가고 다시 집을 수 있다', () => {
+    const w = mk(); const t = w.spawnById('doc', 180);
+    w.pressInbox();
+    expect(w.releaseHeld().code).toBe('RELEASED');
+    expect(t.state).toBe('SPAWNED'); expect(w.hand).toHaveLength(0); expect(w.inbox()).toContain(t);
+    expect(w.pressInbox().task).toBe(t);
+  });
+  it('빈손으로 취소하면 NOTHING', () => { expect(mk().releaseHeld().code).toBe('NOTHING'); });
   it('빈 지시함은 INBOX_EMPTY', () => { expect(mk().pressInbox().code).toBe('INBOX_EMPTY'); });
   it('가장 due가 급한 업무부터 집는다', () => {
     const w = mk(); const a = w.spawnById('bugfix', 180); const b = w.spawnById('doc', 180);

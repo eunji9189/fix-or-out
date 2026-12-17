@@ -252,6 +252,7 @@ export class OfficeScene extends Phaser.Scene {
       if (dir) this.tryStep(dir);
     }
     for (let k = this.input2.consumeKey(); k; k = this.input2.consumeKey()) this.typeAtStation(k, time);
+    if (this.input2.consumeCancel()) this.report(this.world.releaseHeld(), time);
     if (this.input2.consumeAction() && !this.moving) this.interact(time);
     if (this.input2.isActionHeld() && !this.moving) this.holdWork(dtSec, time);
 
@@ -548,7 +549,7 @@ export class OfficeScene extends Phaser.Scene {
   private report(r: ActionResult, time: number): void {
     const label = r.task?.label ?? '';
     const MSG: Partial<Record<ActionResult['code'], string>> = {
-      TOOK: `업무 수락: ${label}`, PLACED: `${label} 올려둠`, STARTED: `${label} 작업 시작`, PICKED: `${label} 회수`, SWAPPED: `${label} 회수, 들고 있던 업무를 올려둠`,
+      TOOK: `업무 수락: ${label}`, RELEASED: `${label} 지시함에 되돌려 놓음`, PLACED: `${label} 올려둠`, STARTED: `${label} 작업 시작`, PICKED: `${label} 회수`, SWAPPED: `${label} 회수, 들고 있던 업무를 올려둠`,
       DELEGATED: `${label} 위임`, SUB_CANT: '이 부하는 이 단계를 처리할 수 없습니다',
       COMPLETED: `${label} 완료! +${r.task?.score ?? 0}`, WRONG_STATION: '이 단계에 맞는 장소가 아닙니다', STATION_BUSY: '이미 사용 중입니다',
       HANDS_FULL: this.world.handCap > 1 ? `더 이상 들 수 없습니다 (최대 ${this.world.handCap}개)` : '이미 업무를 들고 있습니다', INBOX_EMPTY: '지시함이 비었습니다', WORKING: '진행 중입니다',
@@ -641,7 +642,7 @@ export class OfficeScene extends Phaser.Scene {
       else if (art) this.highlight.strokeRect(Math.round(art.x) - 0.5, Math.round(art.y) - 0.5, Math.round(art.w) + 1, Math.round(art.h) + 1);
       else this.highlight.strokeRect(t.x * CELL + 0.5, t.y * CELL + 0.5, size, size);
     }
-    this.status.set(`대상: ${this.facingClient() ? '찾아온 고객' : t ? this.targetName(t.tile, t.x, t.y) : '-'}  ESC: 정지`);
+    this.status.set(`대상: ${this.facingClient() ? '찾아온 고객' : t ? this.targetName(t.tile, t.x, t.y) : '-'}  ESC: 정지${this.world.hand.length ? ' Bksp: 내려놓기' : ''}`);
     const r = this.world.resources;
     this.res.set(`보드 ${r.board}   GPU ${r.gpu}`);
     const v = this.world.vitals;

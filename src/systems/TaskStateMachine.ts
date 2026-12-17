@@ -8,7 +8,7 @@ import type { ResourceKey, Resources } from '../model/Player';
 import type { Station, StepDef, StepKind, Task, TaskType } from '../model/Task';
 
 export type ActionCode =
-  | 'TOOK' | 'PLACED' | 'STARTED' | 'WORKED' | 'PICKED' | 'SWAPPED' | 'COMPLETED'
+  | 'TOOK' | 'RELEASED' | 'PLACED' | 'STARTED' | 'WORKED' | 'PICKED' | 'SWAPPED' | 'COMPLETED'
   | 'WRONG_KEY' | 'DELEGATED' | 'SUB_CANT' | 'WRONG_STATION' | 'NO_RESOURCE' | 'STATION_BUSY' | 'HANDS_FULL' | 'INBOX_EMPTY' | 'WORKING' | 'NOTHING';
 export interface ActionResult { code: ActionCode; task?: Task; need?: ResourceKey }
 export interface WorldEvent { type: 'STEP_DONE' | 'ESCALATED' | 'TAKEN_OVER' | 'DISPATCHED'; task: Task }
@@ -105,6 +105,15 @@ export class TaskWorld {
     t.state = 'CARRIED';
     this.hand.push(t);
     return { code: 'TOOK', task: t };
+  }
+
+  /** 들고 있는 업무(가장 최근에 든 것)를 취소하고 지시함에 되돌려 놓는다. 진행 단계는 그대로 유지된다. */
+  releaseHeld(): ActionResult {
+    const t = this.hand[this.hand.length - 1];
+    if (!t) return { code: 'NOTHING' };
+    this.drop(t);
+    t.state = 'SPAWNED';
+    return { code: 'RELEASED', task: t };
   }
 
   /** 스테이션 앞에서 Space (탭) */
