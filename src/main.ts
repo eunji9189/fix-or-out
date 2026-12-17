@@ -14,6 +14,7 @@ import { TitleScene } from './scenes/TitleScene';
 import { OfficeThemeScene } from './scenes/OfficeThemeScene';
 import { StoreScene } from './scenes/StoreScene';
 import { WardrobeScene } from './scenes/WardrobeScene';
+import { GachaScene } from './scenes/GachaScene';
 import { DayResultScene } from './scenes/DayResultScene';
 import { OfficeScene } from './scenes/OfficeScene';
 import { PlaceholderDemoScene } from './scenes/PlaceholderDemoScene';
@@ -34,7 +35,7 @@ function start(): void {
       zoom: computeZoom(window.innerWidth, window.innerHeight),
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, DriveTestScene, HireScene, StoreScene, WardrobeScene, OfficeThemeScene, TitleScene, EndScene, CreateScene, HowToScene,
+    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, DriveTestScene, HireScene, StoreScene, WardrobeScene, GachaScene, OfficeThemeScene, TitleScene, EndScene, CreateScene, HowToScene,
       DevMenuScene],
   });
 

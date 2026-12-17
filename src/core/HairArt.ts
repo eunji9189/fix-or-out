@@ -503,7 +503,248 @@ const NPC: HairDef[] = [
   },
 ];
 
-export const HAIRS: Record<string, HairDef> = Object.fromEntries([...BASIC_M, ...BASIC_F, ...STORE, ...NPC].map((h) => [h.id, h]));
+
+// ---------------- 뽑기 코스튬 전용 머리 (CostumeArt.ts) ----------------
+// 후드용 머리는 후드 구멍(x7~16, 8~16줄)에 보이는 앞머리만 신경 쓴다.
+// 대문자 D M L H 는 소문자와 같은 색. W = 물결 질감, q = 뽀글 질감. 후드용 머리는 후드 구멍(x7~16, 8~16줄)에 보이는 앞머리만 신경 쓴다.
+const BANGS_CENTER = [
+  '........dmmmmmmd',
+  '......dmmlllllmmmd',
+  '.....dmllhhhhllmmmd',
+  '....dmllhhllllmmmmmd',
+  '....dmlllmmmmmmmmmmd',
+  '....dmmmmmmmmmmmmmmd',
+  '....dmmmdmmmmdmmmmmd',
+  '....dmd.dmd.dmd.dmmd',
+  '....dmd..d...d...dmd',
+  '....dm............md',
+  '....dm............md',
+  '....dd............dd',
+];
+const HOOD_BASE = [
+  '........dmmmmmmd',
+  '......dmmlllllmmmd',
+  '.....dmllhhhhllmmmd',
+  '....dmllhhllllmmmmmd',
+  '....dmlllmmmmmmmmmmd',
+  '....dmmmmmmmmmmmmmmd',
+  '....dmmmmmmmmmmmmmmd',
+  '....dmmmmmmmmmmmmmmd',
+];
+const WAVE_BACK = [
+  '', '', '', '',
+  '...DWWWWWWWWWWWWWWWWD',
+  '...DWWWWWWWWWWWWWWWWD',
+  '...DWWWWWWWWWWWWWWWWD',
+  '...DWWWWWWWWWWWWWWWWD',
+  '...DWWWWWWWWWWWWWWWWD',
+  '...DWWWWWWWWWWWWWWWWD',
+  '...DWWWWWWWWWWWWWWWWD',
+  '...DWWWWWWWWWWWWWWWWD',
+  '..DWWWWWWWWWWWWWWWWWWD',
+  '..DWWWWWWWWWWWWWWWWWWD',
+  '..DWWWWWWWWWWWWWWWWWWD',
+  '..DWWWWWWWWWWWWWWWWWWD',
+  '..DWWWWWWWWWWWWWWWWWWD',
+  '..DWWWWWWWWWWWWWWWWWWD',
+  '..DWWWWWWWWWWWWWWWWWWD',
+  '..DWWWWWWWWWWWWWWWWWWD',
+  '...DWWWWWWWWWWWWWWWWD',
+  '...DWWWD........DWWWD',
+  '....DWWD........DWWD',
+  '.....DD..........DD',
+];
+const H = (id: string, label: string, pal: HairPal, parts: Omit<HairDef, 'id' | 'label' | 'pal'>): HairDef => ({ id, label, pal, ...parts });
+
+const HAIR_IDOL_M = H('c_idol_m', '아이스 블루 애즈펌 + 별 귀걸이', { base: '#eef2fa', tip: { from: 6, base: '#62bdf0' }, acc: { e: '#7fe3ff' } }, {
+  front: [
+    '.......dmmmmmmmmd',
+    '.....dmmlllhhllmmmd',
+    '....dmllhhhhllllmmmd',
+    '...dmllhhllllllllmmmd',
+    '...dmlllllmmmmlllmmmd',
+    '...dmmmmmmmddmmmmmmmd',
+    '...dmmmmmmd..dmmmmmmd',
+    '...dmmmmmd....dmmmmmd',
+    '...dmmmd........dmmmd',
+    '...dmmd..........dmmd',
+    '...dmd............dmd',
+    '....dm............md',
+    '....dd............dd',
+  ],
+  acc: ['', '', '', '', '', '', '', '', '', '', '', '', '', '..................y', '.................yey', '..................y'],
+});
+const HAIR_IDOL_F = H('c_idol_f', '핑크 라일락 하이 트윈테일 + 별핀', { base: '#ff8cc6', tip: { from: 12, base: '#b48cff' } }, {
+  front: BANGS_CENTER,
+  backSym: [
+    '',
+    '...DMMD',
+    '..DMLLMD',
+    '.DMLHLMD',
+    '.DMLLMMD',
+    'DMLHLMD',
+    'DMLLMMD',
+    'DMLLMD',
+    'DMLHMD',
+    'DMLMMD',
+    '.DMLMD',
+    '.DMLMD',
+    '.DMHLD',
+    '.DMLMD',
+    '..DMLD',
+    '..DMLD',
+    '..DLHD',
+    '...DMD',
+    '...DLD',
+    '....D',
+  ],
+  sym: ['', '....y', '...ywy', '....y'],
+});
+const HAIR_SANTA_M = H('c_santa_m', '스노우 화이트 뽀글 숏', { base: '#f2eff6' }, {
+  front: [
+    '.......qqqqqqqqqq',
+    '.....qqqqqqqqqqqqqq',
+    '...qqqqqqqqqqqqqqqqqq',
+    '..qqqqqqqqqqqqqqqqqqqq',
+    '..qqqqqqqqqqqqqqqqqqqq',
+    '..qqqqqqqqqqqqqqqqqqqq',
+    '..qqqqqqq.qqqq.qqqqqqq',
+    '..qqqq..q......q..qqqq',
+    '..qqqq............qqqq',
+    '...qqq............qqq',
+    '...qqq............qqq',
+    '....qq............qq',
+  ],
+});
+const HAIR_SANTA_F = H('c_santa_f', '블랙 웨이브 롱', { base: '#2e2834' }, {
+  front: BANGS_CENTER.slice(0, 9).concat([
+    '....dm............md',
+    '....dm............md',
+    '...dml............lmd',
+    '...dml............lmd',
+    '...dmm............mmd',
+    '....dm............md',
+    '....dd............dd',
+  ]),
+  back: WAVE_BACK,
+});
+const HAIR_SUIT_M = H('c_suit_m', '블루 블랙 슬릭백 + 실버 브릿지', { base: '#232a40', alt: '#cfd7ea' }, {
+  front: [
+    '.......dmmmmmmmmd',
+    '.....dmmhhhllmmmmd',
+    '....dmhhllllmmmmmmd',
+    '...dmhllmmmmmmbbmmmd',
+    '...dmlmmmmmmmmabmmmmd',
+    '...dmmmmmmmmmmmammmmd',
+    '....dmmmmmmmmmmmmmmd',
+    '....dmd..........dmd',
+    '....dm............md',
+    '....dd............dd',
+  ],
+});
+const HAIR_SUIT_F = H('c_suit_f', '버건디 핑거 웨이브 단발 + 진주핀', { base: '#8a2442' }, {
+  front: [
+    '.......dmmmmmmmd',
+    '.....dmmlllhhllmmd',
+    '....dmllhhhllllmmmd',
+    '...dmllhllllmmmmmmmd',
+    '...dmlllmmmmmmmmmmmd',
+    '...dmmmmmmmmmmmmmmmmd',
+    '...dmmmmmmmmmmmmdmmmd',
+    '...dmmmmmmmdd...dmmmd',
+    '...dmmmdd........dmmd',
+    '...dmmd...........dmd',
+    '...dml............lmd',
+    '...dml............lmd',
+    '...dmm............mmd',
+    '...dmm............mmd',
+    '...ddml..........lmdd',
+    '....ddd..........ddd',
+  ],
+  acc: ['', '', '', '', '', '....wgw', '.....w'],
+});
+const HAIR_VALKYRIE_M = H('c_valkyrie_m', '플래티넘 사자 갈기 웨이브', { base: '#e9e6f2' }, {
+  front: BANGS_CENTER.slice(0, 9).concat([
+    '...dmm............mmd',
+    '..dmml............lmmd',
+    '..dmml............lmmd',
+    '..dmmm............mmmd',
+    '...dmm............mmd',
+    '...dd..............dd',
+  ]),
+  back: [
+    '', '', '', '', '', '',
+    '..DWWWWWWWWWWWWWWWWWWD',
+    '.DWWWWWWWWWWWWWWWWWWWWD',
+    '.DWWWWWWWWWWWWWWWWWWWWD',
+    '.DWWWWWWWWWWWWWWWWWWWWD',
+    '.DWWWWWWWWWWWWWWWWWWWWD',
+    '.DWWWWWWWWWWWWWWWWWWWWD',
+    '..DWWWWWWWWWWWWWWWWWWD',
+    '..DWWWWWWWWWWWWWWWWWWD',
+    '..DWWWWWWWWWWWWWWWWWWD',
+    '...DWWWWD.....DWWWWWD',
+    '....DWD.........DWWD',
+    '.....D...........DD',
+  ],
+});
+const HAIR_VALKYRIE_F = H('c_valkyrie_f', '플래티넘 양쪽 땋은 머리 + 붉은 끈', { base: '#ece8f4', acc: { r: '#b8262e', R: '#7a1a20' } }, {
+  front: BANGS_CENTER,
+  sym: [
+    '', '', '', '', '', '', '', '', '', '', '', '',
+    '..dmmd',
+    '..dlmd',
+    '..dmld',
+    '..dlmd',
+    '..dmld',
+    '..dlmd',
+    '..dmld',
+    '..dlmd',
+    '..dmld',
+    '..dlmd',
+    '..dRrd',
+    '...gg',
+    '...dd',
+  ],
+});
+const HAIR_DINO = H('c_dino', '선셋 코랄 삐죽 앞머리 + 라임 브릿지', { base: '#ff9a4a', tip: { from: 9, base: '#ff5f6d' }, alt: '#c8f06a' }, {
+  front: HOOD_BASE.concat([
+    '....dmmdmmamamdmmdmd',
+    '....dmd.dmd.amd.dmdd',
+    '....dm..d....a....md',
+    '....dm............md',
+  ]),
+});
+const HAIR_MOUSE = H('c_mouse', '체리 레드 앞머리 + 검은 번개 브릿지', { base: '#ff5a5f', tip: { from: 10, base: '#d8326a' } }, {
+  front: HOOD_BASE.concat([
+    '....dmmmmkkmmmmmmdmd',
+    '....dmd.dmkkd.dmmdmd',
+    '....dm..d..k...d..md',
+    '....dm............md',
+  ]),
+});
+const HAIR_CLOI = H('c_cloi', '실버 시스루 앞머리 + LED 브릿지', { base: '#e2e8f2', tip: { from: 10, base: '#8fe0f6' }, alt: '#5fd8ff' }, {
+  front: HOOD_BASE.concat([
+    '....dmmdmmmaammdmmdd',
+    '....dmd.dmd.ad.dmd.d',
+    '....dm.....ab.....md',
+    '....dm............md',
+  ]),
+});
+const COSTUME_HAIRS: HairDef[] = [HAIR_IDOL_M, HAIR_IDOL_F, HAIR_SANTA_M, HAIR_SANTA_F, HAIR_SUIT_M, HAIR_SUIT_F, HAIR_VALKYRIE_M, HAIR_VALKYRIE_F, HAIR_DINO, HAIR_MOUSE, HAIR_CLOI];
+
+export const HAIRS: Record<string, HairDef> = Object.fromEntries([...BASIC_M, ...BASIC_F, ...STORE, ...NPC, ...COSTUME_HAIRS].map((h) => [h.id, h]));
+
+/** 모자/후드 아래로 비치지 않게 장식(과 후드면 긴 뒷머리)을 뺀 머리 id. 처음 부를 때 HAIRS에 만들어 둔다. */
+export function coveredHairId(id: string, cover: 'hat' | 'hood'): string {
+  const key = `${id}#${cover}`;
+  if (!HAIRS[key]) {
+    const h = HAIRS[id];
+    if (!h) return id;
+    HAIRS[key] = { ...h, id: key, acc: undefined, ...(cover === 'hood' ? { back: undefined, backSym: undefined } : {}) };
+  }
+  return key;
+}
 
 /** 캐릭터 만들기에서 고르는 기본 머리 (성별마다 3개, 첫 번째가 기본값) */
 export const BASE_HAIRS: Record<'M' | 'F', readonly string[]> = {

@@ -6,57 +6,12 @@
  */
 import type { Facing, TileName } from '../config/assets';
 import { CHAR_H, CHAR_W } from '../config/constants';
-import { BASE_HAIRS, HAIRS, isBaseHair, type HairPal } from './HairArt';
+import { BASE_HAIRS, HAIRS, coveredHairId, isBaseHair, type HairPal } from './HairArt';
+import { costumeById, type CostumeCtx } from './CostumeArt';
 
-export class Px {
-  readonly d: (string | null)[];
-  constructor(readonly w: number, readonly h: number) { this.d = new Array(w * h).fill(null); }
-  set(x: number, y: number, c: string | null): this { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.d[y * this.w + x] = c; return this; }
-  get(x: number, y: number): string | null { return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.d[y * this.w + x] : null; }
-  rect(x: number, y: number, w: number, h: number, c: string | null): this {
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c);
-    return this;
-  }
-  /** 모서리를 r픽셀만큼 깎은 사각형 */
-  rrect(x: number, y: number, w: number, h: number, c: string, r = 1): this {
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      if (Math.min(i, w - 1 - i) + Math.min(j, h - 1 - j) < r) continue;
-      this.set(x + i, y + j, c);
-    }
-    return this;
-  }
-  mirror(): Px {
-    const o = new Px(this.w, this.h);
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) o.set(this.w - 1 - x, y, this.get(x, y));
-    return o;
-  }
-  /** 빈 칸 중 상하좌우에 칠해진 칸이 있으면 그 색을 진하게 해서 외곽선으로 칠한다 */
-  outline(fn: (neighbor: string) => string): this {
-    const add: [number, number, string][] = [];
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
-      if (this.get(x, y)) continue;
-      const n = [this.get(x - 1, y), this.get(x + 1, y), this.get(x, y - 1), this.get(x, y + 1)].find(Boolean);
-      if (n) add.push([x, y, fn(n)]);
-    }
-    for (const [x, y, c] of add) this.set(x, y, c);
-    return this;
-  }
-  draw(ctx: CanvasRenderingContext2D, ox: number, oy: number, s = 1): void {
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
-      const c = this.get(x, y);
-      if (!c) continue;
-      ctx.fillStyle = c;
-      ctx.fillRect(ox + x * s, oy + y * s, s, s);
-    }
-  }
-}
+export { Px, shade } from './Px';
+import { Px, shade } from './Px';
 
-/** k<0 어둡게, k>0 밝게 (-1~1) */
-export function shade(hex: string, k: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (v: number): number => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)));
-  return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map(f).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-}
 export const toHex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
 const softOutline = (c: string): string => shade(c, -0.55);
@@ -88,13 +43,16 @@ export interface CharLook {
   lapels?: boolean; crease?: string; shoeTrim?: string; brooch?: string;
   vest?: string; clipboard?: boolean;
   iris?: string; // 눈동자 색 (없으면 갈색)
+  gender?: 'M' | 'F'; // 플레이어만 (코스튬 남녀 차이)
+  costume?: string; // 뽑기 코스튬 id (CostumeArt)
+  ownHair?: boolean; // 코스튬을 입어도 전용 머리 대신 내 머리
 }
 
 type LookKey = 'playerM' | 'playerF' | 'boss' | 'sub' | 'client' | 'dispatcher';
 export const LOOKS: Record<LookKey, CharLook> = {
   dispatcher: { iris: '#8a5a2a', skin: '#e8b48f', hairId: 'npc_dispatcher', shirt: '#6f7d99', accent: '#e08a3a', pants: '#475066', shoes: '#2a2a33', vest: '#ffd84d', clipboard: true },
-  playerM: { iris: '#4f6fa0', skin: '#ffdcc2', hairId: BASE_HAIRS.M[0], shirt: '#6f8fb8', accent: '#c8913a', pants: '#3a404a', shoes: '#2a2a33', badge: true },
-  playerF: { iris: '#7a5aa0', skin: '#ffdcc2', hairId: BASE_HAIRS.F[0], shirt: '#d9a0a8', accent: '#c8913a', pants: '#4a4652', shoes: '#3a2a35', badge: true },
+  playerM: { gender: 'M', iris: '#4f6fa0', skin: '#ffdcc2', hairId: BASE_HAIRS.M[0], shirt: '#6f8fb8', accent: '#c8913a', pants: '#3a404a', shoes: '#2a2a33', badge: true },
+  playerF: { gender: 'F', iris: '#7a5aa0', skin: '#ffdcc2', hairId: BASE_HAIRS.F[0], shirt: '#d9a0a8', accent: '#c8913a', pants: '#4a4652', shoes: '#3a2a35', badge: true },
   boss: { iris: '#6b5a4a', skin: '#f5cfae', hairId: 'npc_boss', shirt: '#4b4f66', accent: '#c0392b', pants: '#33364a', shoes: '#1f1f26', glasses: '#3a3440', collar: true, tie: true },
   sub: { iris: '#3f7a52', skin: '#ffdcc2', hairId: 'npc_sub', shirt: '#7eb48a', accent: '#2f6a4a', pants: '#475066', shoes: '#2a2a33', badge: true },
   client: { iris: '#7a4fa0', skin: '#f5cfae', hairId: 'npc_client', shirt: '#8f78b8', accent: '#ffffff', pants: '#3b3350', shoes: '#26202e', visitor: true, collar: true, lapels: true, clipboard: true },
@@ -225,8 +183,48 @@ const SIDE_HAIR = [
   '...............d',
 ];
 
-/** 캐릭터 한 프레임. right는 left를 좌우반전한다. frame 0=서 있기, 1/2=걷기 */
+/** 캐릭터 한 프레임. right는 left를 좌우반전한다. frame 0=서 있기, 1/2=걷기. 뽑기 코스튬이면 몸 위에 코스튬 레이어를 얹는다. */
 export function drawChar(look: CharLook, facing: Facing, frame: number): Px {
+  const def = costumeById(look.costume);
+  if (!def) return drawBody(look, facing, frame);
+  const flip = facing === 'right';
+  const f = flip ? 'left' : facing;
+  const g = look.gender ?? 'M';
+  const hairId = !look.ownHair ? def.hair[g] : def.cover ? coveredHairId(look.hairId, def.cover) : look.hairId;
+  const worn: CharLook = {
+    ...look, hairId, costume: undefined, badge: false, collar: false, tie: false, lapels: false, check: false, hood: false, crease: undefined, shoeTrim: undefined,
+    ...def.look, ...(g === 'M' ? def.lookM : {}),
+  };
+  const body = drawBody(worn, f, frame);
+  const o = OY + (frame === 0 ? 0 : 1);
+  const ctx = (px: Px): CostumeCtx => ({ px, f, frame, o, ty: 17 + o, lUp: frame === 1 ? 1 : 0, rUp: frame === 2 ? 1 : 0, g, skin: worn.skin });
+  const under = new Px(CHAR_W, CHAR_H), over = new Px(CHAR_W, CHAR_H);
+  def.under?.(ctx(under));
+  def.over?.(ctx(over));
+  const out = new Px(CHAR_W, CHAR_H);
+  const fresh = new Set<number>();
+  for (let i = 0; i < out.d.length; i++) {
+    out.d[i] = body.d[i];
+    const u = under.d[i], v = over.d[i];
+    if (!body.d[i] && u) { out.d[i] = grade(u); fresh.add(i); }
+    if (v) { out.d[i] = grade(v); fresh.add(i); }
+  }
+  // 코스튬으로 새로 생긴 칸 바깥에만 외곽선 (기본 몸 외곽선은 그대로)
+  const add: [number, string][] = [];
+  for (let y = 0; y < CHAR_H; y++) for (let x = 0; x < CHAR_W; x++) {
+    if (out.get(x, y)) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= CHAR_W || ny >= CHAR_H || !fresh.has(ny * CHAR_W + nx)) continue;
+      add.push([y * CHAR_W + x, inkOutline(out.get(nx, ny)!)]);
+      break;
+    }
+  }
+  for (const [i, c] of add) out.d[i] = c;
+  return flip ? out.mirror() : out;
+}
+
+function drawBody(look: CharLook, facing: Facing, frame: number): Px {
   const flip = facing === 'right';
   const f = flip ? 'left' : facing;
   const px = new Px(CHAR_W, CHAR_H);
@@ -403,12 +401,21 @@ const OUTFIT_LOOKS: Record<string, Partial<CharLook>> = {
   bottom_pleats: { pants: '#d8b18b', crease: '#f1d3ab' },
   shoes_loafers: { shoes: '#883e51', shoeTrim: '#edb679' },
   acc_brooch: { brooch: '#ffe5ab' },
+  // 뽑기 코스튬: 실제 그림은 CostumeArt.ts
+  gacha_idol: { costume: 'gacha_idol' },
+  gacha_santa: { costume: 'gacha_santa' },
+  gacha_suit: { costume: 'gacha_suit' },
+  gacha_valkyrie: { costume: 'gacha_valkyrie' },
+  gacha_dino: { costume: 'gacha_dino' },
+  gacha_mouse: { costume: 'gacha_mouse' },
+  gacha_cloi: { costume: 'gacha_cloi' },
 };
 
 export interface OutfitItem { id: string; slots: readonly string[]; color: number }
 
-export function lookWithOutfit(base: CharLook, items: readonly OutfitItem[]): CharLook {
-  let look: CharLook = { ...base };
+/** ownHair: 뽑기 코스튬을 입었을 때 전용 머리 대신 내 머리(기본 머리 또는 착용한 헤어)를 쓴다 */
+export function lookWithOutfit(base: CharLook, items: readonly OutfitItem[], ownHair = false): CharLook {
+  let look: CharLook = { ...base, ownHair };
   for (const it of items) {
     const o = OUTFIT_LOOKS[it.id];
     if (o) { look = { ...look, ...o }; continue; }

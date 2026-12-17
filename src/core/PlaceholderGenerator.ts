@@ -60,14 +60,14 @@ export function dispatcherSheetKey(scene: Phaser.Scene): string {
 }
 
 /** 기본 머리 + 코스튬을 반영한 플레이어 시트 키. 조합마다 한 번만 그리고, 기본 그대로면 기본 시트를 쓴다. */
-export function playerSheetKey(scene: Phaser.Scene, gender: 'M' | 'F', baseHair: string, items: readonly OutfitItem[]): string {
+export function playerSheetKey(scene: Phaser.Scene, gender: 'M' | 'F', baseHair: string, items: readonly OutfitItem[], ownHair = false): string {
   const base = gender === 'F' ? SPRITES.playerF : SPRITES.playerM;
   if (base.src) return base.key;
   const look = playerLook(gender, baseHair);
   const defaultHair = look.hairId === (gender === 'F' ? LOOKS.playerF : LOOKS.playerM).hairId;
   if (items.length === 0 && defaultHair) return base.key;
-  const key = `${base.key}__${look.hairId}__${items.map((i) => i.id).sort().join('+')}`;
-  drawCharacterSheet(scene, key, lookWithOutfit(look, items));
+  const key = `${base.key}__${look.hairId}__${items.map((i) => i.id).sort().join('+')}${ownHair ? '__own' : ''}`;
+  drawCharacterSheet(scene, key, lookWithOutfit(look, items, ownHair));
   return key;
 }
 

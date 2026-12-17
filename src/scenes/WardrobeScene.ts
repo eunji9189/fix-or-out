@@ -16,7 +16,8 @@ const DEPARTMENTS = [
     label: SLOT_KO[slot],
     items: itemsForSlot(slot).filter((it) => it.slots.length === 1),
   })),
-  { label: '세트', items: ITEMS.filter((it) => it.slots.length > 1) },
+  { label: '세트', items: ITEMS.filter((it) => it.slots.length > 1 && !it.gachaOnly) },
+  { label: '뽑기', items: ITEMS.filter((it) => it.gachaOnly) },
 ];
 
 const GOLD = '#f6cd8c';
@@ -93,6 +94,11 @@ export class WardrobeScene extends Phaser.Scene {
     }
 
     const key = this.input2.consumeKey();
+    if (key === 'H') {
+      gameState.costumeOwnHair = !gameState.costumeOwnHair;
+      this.msg = `뽑기 코스튬 머리: ${gameState.costumeOwnHair ? '내 머리' : '코스튬 전용 머리'}`;
+      redraw = true;
+    }
     if (key === 'R' && this.fitting) {
       this.fitting = null;
       this.msg = '피팅을 초기화했습니다';
@@ -144,11 +150,11 @@ export class WardrobeScene extends Phaser.Scene {
     c.textRight(`내 돈 ${money(s.money)}`, GAME_WIDTH - 12, 10, '#a6e7c1');
 
     DEPARTMENTS.forEach(({ label }, i) => {
-      const x = 12 + i * 77;
+      const x = 12 + i * 66;
       const selected = i === this.tab;
-      c.rect(x, 31, 71, 20, selected ? '#51436d' : '#232b40');
-      if (selected) c.rect(x, 49, 71, 2, LILAC);
-      c.textCenter(label, 36, selected ? '#f7eeff' : MUTED, 11, x + 35);
+      c.rect(x, 31, 60, 20, selected ? '#51436d' : '#232b40');
+      if (selected) c.rect(x, 49, 60, 2, LILAC);
+      c.textCenter(label, 36, selected ? '#f7eeff' : MUTED, 11, x + 30);
     });
 
     this.drawItems();
@@ -193,18 +199,18 @@ export class WardrobeScene extends Phaser.Scene {
       c.rect(16, y, 246, 15, selected ? '#383751' : '#252e43');
       if (selected) c.rect(16, y, 2, 15, LILAC);
       c.text(it.label, 23, y + 3, selected ? '#fff6ff' : MUTED, 9);
-      const status = worn ? '착용 중' : owned ? '보유' : locked ? `${RANK_KO[it.unlock]}부터` : money(it.price);
+      const status = worn ? '착용 중' : owned ? '보유' : it.gachaOnly ? '뽑기 전용' : locked ? `${RANK_KO[it.unlock]}부터` : money(it.price);
       c.textRight(status, 256, y + 3, worn ? '#a6e7c1' : locked ? MUTED : GOLD, 9);
     });
 
     const it = this.items[this.row];
     c.rect(19, 128, 240, 1, '#343d56');
     c.text(it.label, 19, 134, '#f7eeff', 9);
-    c.textRight(money(it.price), 257, 134, GOLD, 9);
+    c.textRight(it.gachaOnly ? '뽑기 전용' : money(it.price), 257, 134, GOLD, 9);
     (Object.entries(it.effects) as [EffectKind, number][]).forEach(([kind, value], i) => {
       c.text(effectLabel(kind, value), 19, 147 + i * 11, '#a6e7c1', 9);
     });
-    if (it.slots.length > 1) c.textRight('상의 + 하의', 257, 165, MUTED, 9);
+    if (it.slots.length > 1) c.textRight(it.slots.length > 2 ? '상의 + 하의 + 신발' : '상의 + 하의', 257, 147, MUTED, 9);
     if (this.items.length > VISIBLE_ROWS) {
       c.textRight(`${this.row + 1} / ${this.items.length}`, 257, 165, MUTED, 9);
     }
@@ -221,9 +227,11 @@ export class WardrobeScene extends Phaser.Scene {
     c.textCenter('미리 입어보기', 69, LILAC, 9, 418);
     c.paint((ctx) => {
       const scale = 2; // 24x32 -> 48x64
-      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(s.equipped)), 'down', 0, 324 - CHAR_W * scale / 2, 84, scale);
-      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(this.fitting ?? s.equipped)), 'down', 0, 418 - CHAR_W * scale / 2, 84, scale);
+      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(s.equipped), s.costumeOwnHair), 'down', 0, 324 - CHAR_W * scale / 2, 84, scale);
+      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(this.fitting ?? s.equipped), s.costumeOwnHair), 'down', 0, 418 - CHAR_W * scale / 2, 84, scale);
     });
-    c.textCenter(this.fitting ? '피팅 중  /  R 초기화' : '상품을 고르면 바로 표시', 165, LILAC, 9, 371);
+    const costumeShown = outfitItems(this.fitting ?? s.equipped).some((it) => it.gachaOnly);
+    const caption = costumeShown ? `H 머리: ${s.costumeOwnHair ? '내 머리' : '전용 머리'}` : this.fitting ? '피팅 중  /  R 초기화' : '상품을 고르면 바로 표시';
+    c.textCenter(caption, 165, LILAC, 9, 371);
   }
 }

@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Fix or Out 뽑기 코스튬 시안</title>
+<style>
+  body { font-family: 'Malgun Gothic', sans-serif; background: #25232e; color: #eee; margin: 16px 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 6px; color: #ffd56b; }
+  p.note { margin: 2px 0 10px; color: #b9b6c8; font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .card { background: #34313f; border-radius: 8px; padding: 8px 8px 6px; text-align: center; width: 560px; }
+  .card canvas { image-rendering: pixelated; display: block; margin: 0 auto; border-radius: 4px; }
+  .card b { display: block; font-size: 13px; margin-top: 6px; }
+  .card span { display: block; font-size: 11px; color: #c9c4dc; margin-top: 2px; }
+  .card span.hair { color: #ffd56b; }
+  canvas.scene { image-rendering: pixelated; border-radius: 6px; display: block; }
+</style>
+<h1>뽑기 전용 코스튬 세트 7종 시안 (24x32)</h1>
+<p class="note">게임 캐릭터 생성기(drawChar) 위에 코스튬 레이어를 얹은 도트입니다. 코스튬마다 전용 머리가 있고, 옷장에서 '내 머리'로 바꿔 입을 수 있게 할 예정입니다. 후드·투구는 내 머리일 때 리본 같은 장식과 긴 뒷머리를 숨깁니다.</p>
+<div id="app"></div>
+<script type="module" src="./costume.ts"></script>
