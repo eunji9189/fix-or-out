@@ -8,7 +8,7 @@ import type { EventId } from '../config/events';
 import {
   COFFEE_LUNCH_MULT, COFFEE_STAMINA, LUNCH_END_MIN, LUNCH_START_MIN, MEETING_START_MIN, MOVE_BUFF_MUL, DOOR_EVENT_KO, doorEvent,
 } from '../config/growth';
-import { BOSS_HOME, CLIENT_POS, GARAGE_TOP, OFFICE_CELL_SIZE, OFFICE_MAP, OFFICE_START } from '../config/maps/office';
+import { BOSS_HOME, CLIENT_POS, GARAGE_TOP, OFFICE_CELL_SIZE, officeMapForStaff, OFFICE_START } from '../config/maps/office';
 import { RANK_KO, RESOURCE_KO, TILE_KO } from '../config/text';
 import { GameClock, formatClock } from '../core/GameClock';
 import { gameState } from '../core/GameState';
@@ -18,7 +18,7 @@ import { RNG } from '../core/RNG';
 import type { Station, StationKind, Task } from '../model/Task';
 import { BOSS_STEP_MS, BossAI } from '../systems/BossAI';
 import { evaluateDay } from '../systems/EvaluationSystem';
-import { DELTA, VEHICLE_SIZE, applyUnlocks, interactTarget, parseMap, step, type Vec } from '../systems/Grid';
+import { DELTA, VEHICLE_SIZE, applyUnlocks, interactTarget, parseMap, step, type GridMap, type Vec } from '../systems/Grid';
 import { amountMulFor, carryCapFor, closeDayEvents, settleDay, targetMulFor } from '../systems/ProgressionSystem';
 import { dispatchEveryFor, dueBonusFor, lowMorale, praise, subInfo, toFor } from '../systems/SubordinateSystem';
 import { equipEffects, outfitItems } from '../systems/WardrobeSystem';
@@ -32,7 +32,6 @@ import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
 const STEP_MS = 100; // 한 칸 이동 시간 (운동 효과가 있으면 5% 빨라진다)
 const CELL = OFFICE_CELL_SIZE;
 const VEHICLE_PX = VEHICLE_SIZE * CELL;
-const OFFICE_LAYOUT = parseMap(OFFICE_MAP);
 const spriteAt = ({ x, y }: Vec): Vec => ({ x: x * CELL + (CELL - CHAR_W) / 2, y: (y + 1) * CELL - CHAR_H });
 const CLIENT_ITEMS = ['회의실에서 상담하기', '차고지에서 차량 시연하기', '잠시 후에 하기'] as const;
 const STATION_TILES: Partial<Record<string, StationKind>> = { pc: 'PC', build: 'BUILD', car: 'VEHICLE' };
@@ -41,7 +40,7 @@ const PAUSE_ITEMS = DEV ? ['계속하기', '퇴근하기', '[개발용] 모든 �
 
 /** 근무 화면: 이동(M1) + 업무 루프(M2) + 하루 루프(M3: 상사 AI, 일시정지, 퇴근) + 성장(M5: 체력/커피, 회의/보고 이벤트, 직급별 시설) */
 export class OfficeScene extends Phaser.Scene {
-  private map = OFFICE_LAYOUT;
+  private map!: GridMap;
   private vit!: LabelText;
   private hint!: LabelText;
   private pendingToast: string | null = null;
@@ -93,9 +92,12 @@ export class OfficeScene extends Phaser.Scene {
     this.paused = false; this.pauseRow = 0; this.ending = false; this.toastUntil = 0;
     this.clock = new GameClock();
     this.pendingToast = null; this.meetingAnnounced = false;
-    this.map = applyUnlocks(OFFICE_LAYOUT, { ...STATION_COUNTS[gameState.rank], desk: toFor(gameState) });
+    const layout = parseMap(officeMapForStaff(gameState.subs.length));
+    this.map = applyUnlocks(layout, { ...STATION_COUNTS[gameState.rank], desk: toFor(gameState) });
     this.cameras.main.setBackgroundColor('#24303f');
-    this.add.image(0, 0, OFFICE_ART.background.key).setOrigin(0).setDepth(-1);
+    const background = OFFICE_ART.backgrounds[gameState.officeTheme];
+    this.add.image(0, 0, background.key).setOrigin(0)
+      .setDisplaySize(layout.w * CELL, layout.h * CELL).setDepth(-1);
 
     const key = OFFICE_ART.facilities.key;
     const stations: Station[] = [];
@@ -106,15 +108,15 @@ export class OfficeScene extends Phaser.Scene {
     for (let y = 0; y < this.map.h; y++) {
       for (let x = 0; x < this.map.w; x++) {
         const t = this.map.tiles[y][x];
-        const original = OFFICE_LAYOUT.tiles[y][x];
+        const original = layout.tiles[y][x];
         const px = x * CELL;
         const py = y * CELL;
         if (original === 'car') {
           const frame = OFFICE_ART.cars[carIdx++ % OFFICE_ART.cars.length];
-          this.add.image(px, py, key, t === 'locked' ? OFFICE_ART.lockedCar : frame).setOrigin(0);
+          this.add.image(px, py, key, t === 'locked' ? OFFICE_ART.lockedCar : frame).setOrigin(0).setScale(OFFICE_ART.facilities.scale);
         } else if (OFFICE_FACILITY_FRAMES[original]) {
           const frames = OFFICE_FACILITY_FRAMES[original];
-          this.add.image(px, py, key, (t === 'locked' && frames.locked !== undefined) ? frames.locked : frames.open).setOrigin(0);
+          this.add.image(px, py, key, (t === 'locked' && frames.locked !== undefined) ? frames.locked : frames.open).setOrigin(0).setScale(OFFICE_ART.facilities.scale);
         }
         const kind = STATION_TILES[t];
         if (kind) stations.push({ id: `${kind}-${x}-${y}`, kind, x, y, taskId: null });

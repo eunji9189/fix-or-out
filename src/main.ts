@@ -8,6 +8,8 @@ import { CreateScene } from './scenes/CreateScene';
 import { EndScene } from './scenes/EndScene';
 import { HireScene } from './scenes/HireScene';
 import { TitleScene } from './scenes/TitleScene';
+import { OfficeThemeScene } from './scenes/OfficeThemeScene';
+import { StoreScene } from './scenes/StoreScene';
 import { WardrobeScene } from './scenes/WardrobeScene';
 import { DayResultScene } from './scenes/DayResultScene';
 import { OfficeScene } from './scenes/OfficeScene';
@@ -28,7 +30,7 @@ function start(): void {
       zoom: computeZoom(window.innerWidth, window.innerHeight),
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, HireScene, WardrobeScene, TitleScene, EndScene, CreateScene],
+    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, HireScene, StoreScene, WardrobeScene, OfficeThemeScene, TitleScene, EndScene, CreateScene],
   });
 
   window.addEventListener('resize', () => {
