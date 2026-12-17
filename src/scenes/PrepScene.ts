@@ -15,9 +15,12 @@ import { ScreenCanvas } from '../ui/ScreenCanvas';
 
 type Row = ResourceKey | 'BTN';
 const ROWS: Row[] = [...RESOURCE_KEYS, 'BTN'];
-/** 맨 아래 버튼 줄: 좌/우로 고른다 */
-const BTNS = ['출근하기', '부하 채용', '옷장'] as const;
-/** 채용/옷장 화면에 다녀와도 장바구니가 유지되도록 모듈에 보관한다 */
+const BTNS = [
+  { label: '출근하기', scene: 'Office', x: 8, y: 218, w: 228, h: 24, color: '#16a34a' },
+  { label: '부하 채용', scene: 'Hire', x: 14, y: 120, w: 216, h: 17, color: '#2563eb' },
+  { label: 'Store', scene: 'Store', x: 250, y: 120, w: 216, h: 17, color: '#2563eb' },
+] as const;
+/** 채용/Store 화면에 다녀와도 장바구니가 유지되도록 모듈에 보관한다 */
 let carryCart: Cart | null = null;
 const NAV_REPEAT_MS = 90;
 
@@ -39,6 +42,10 @@ export class PrepScene extends Phaser.Scene {
     this.row = 0; this.btn = 0;
     this.input2 = new InputManager(this);
     this.scr = new ScreenCanvas(this, 'scr_prep');
+    BTNS.forEach(({ x, y, w, h }, index) => {
+      this.add.zone(x, y, w, h).setOrigin(0)
+        .setInteractive({ useHandCursor: true }).on('pointerdown', () => this.open(index));
+    });
     this.draw();
     (window as unknown as { __fixOutState?: unknown }).__fixOutState = gameState;
   }
@@ -56,11 +63,15 @@ export class PrepScene extends Phaser.Scene {
       }
       this.draw();
     }
-    if (this.input2.consumeAction() && ROWS[this.row] === 'BTN') {
-      if (this.btn === 0) { applyPurchase(gameState, this.cart); this.scene.start('Office'); }
-      else { carryCart = this.cart; this.scene.start(this.btn === 1 ? 'Hire' : 'Wardrobe'); }
-    }
+    if (this.input2.consumeAction() && ROWS[this.row] === 'BTN') this.open(this.btn);
     this.input2.consumePause();
+  }
+
+  private open(index: number): void {
+    const { scene } = BTNS[index];
+    if (scene === 'Office') applyPurchase(gameState, this.cart);
+    else carryCart = this.cart;
+    this.scene.start(scene);
   }
 
   /** 테두리 패널 (제목 줄 포함) */
@@ -102,7 +113,6 @@ export class PrepScene extends Phaser.Scene {
     });
     c.text(`합계 ${money(total)}`, 18, 108, '#e5e7eb', 9);
     c.textRight(`잔액 ${money(s.teamBudget - total)}`, 230, 108, '#9ca3af', 9);
-    this.button(c, 14, 120, 216, 17, '부하 채용', onBtn && this.btn === 1, '#2563eb');
 
     // 오른쪽 위: 스탯 (체력/스트레스/지능 + 스킬)
     this.panel(c, 244, 40, 228, 62, '스탯', '#93c5fd');
@@ -113,9 +123,8 @@ export class PrepScene extends Phaser.Scene {
     else c.text(`${INTELLIGENCE_KO} 잠김 (선임연구원부터)`, 252, 76, '#64748b', 9);
     SKILL_KEYS.forEach((k, i) => c.text(`${SKILL_KO[k]} Lv${skillLevel(s.skillXp[k])} (${s.skillXp[k]})`, 360, 54 + i * 11, '#93c5fd', 9));
 
-    // 오른쪽 가운데: 내 돈으로 쓰는 영역 (옷장)
+    // 오른쪽 가운데: 개인 돈으로 이용하는 Store
     this.panel(c, 244, 104, 228, 36, `내 돈 ${money(s.money)}`, '#fcd34d');
-    this.button(c, 250, 120, 216, 17, '옷장', onBtn && this.btn === 2, '#2563eb');
 
     // 왼쪽 아래: 오늘 일정 + 출근하기
     c.text('오늘 일정', 8, 148, '#9ca3af', 9);
@@ -126,7 +135,6 @@ export class PrepScene extends Phaser.Scene {
     if (rankIndex(s.rank) >= rankIndex('SENIOR')) plans.push('상사 보고 가능 (상사 자리)');
     if (plans.length === 0) plans.push('예정된 일정 없음');
     plans.forEach((p, i) => c.text(p, 8, 161 + i * 12, '#cbd5e1', 9));
-    this.button(c, 8, 218, 228, 24, '출근하기', onBtn && this.btn === 0, '#16a34a');
 
     // 오른쪽 아래: 다음 진급 조건
     const ps = promotionStatus(s);
@@ -134,6 +142,9 @@ export class PrepScene extends Phaser.Scene {
       c.text(`다음 진급: ${RANK_KO[ps.next]}`, 244, 148, '#facc15', 9);
       ps.checks.forEach((ck, i) => c.text(`${ck.ok ? 'O' : 'X'} ${ck.label} ${ck.cur !== '-' ? `(${ck.cur})` : ''}`, 244, 161 + i * 11, ck.ok ? '#86efac' : '#94a3b8', 9));
     } else c.text('최고 직급입니다', 244, 148, '#facc15', 9);
+    BTNS.forEach(({ label, x, y, w, h, color }, index) => {
+      this.button(c, x, y, w, h, label, onBtn && this.btn === index, color);
+    });
     c.text('위/아래: 선택     좌/우: 수량 조절 / 버튼 고르기     Space: 확인', 8, 254, '#64748b', 9);
     c.refresh();
   }

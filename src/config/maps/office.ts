@@ -1,6 +1,6 @@
 /**
  * 사무실과 차고지를 한 화면에 배치한다. V는 2x2 시험 차량의 왼쪽 위 칸이다.
- * 부하 자리(U)는 최대 14개이고 직급별 TO만큼만 열린다 (나머지는 잠김).
+ * 부하 자리(U)는 기본 8석이고, 직원이 더 있으면 보조석을 추가한다.
  * 시설은 직급별 최대치가 배치돼 있고, 직급이 낮으면 일부가 잠긴 자리로 보인다 (STATION_COUNTS).
  * 실내의 #은 배경에 그려진 가구와 화분이 차지하는 칸이다.
  * 문자 의미는 systems/Grid.ts CHAR_TO_TILE 참고.
@@ -12,9 +12,9 @@ export const OFFICE_MAP: readonly string[] = [
   "#......................#",
   "#.II.PP.PP.PP..BB.B..S.#",
   "#......................#",
-  "##C#.....UU.UU.UU.UU.#.#",
+  "##C#.....UU....UU....#.#",
   "#....................###",
-  "###.##......UU.UU.UU.#.#",
+  "###.##......UU..UU...#.#",
   "#......................#",
   "#gggggggggggggggggggggg#",
   "###g#ggVgggVgggVgggg####",
@@ -25,3 +25,15 @@ export const OFFICE_MAP: readonly string[] = [
 export const OFFICE_START = { x: 9, y: 6 };
 export const BOSS_HOME = { x: 21, y: 1 }; // 상사 책상(S) 바로 윗 칸
 export const CLIENT_POS = { x: 12, y: 1 };
+
+const OVERFLOW_DESKS = [{ x: 18, y: 6 }, { x: 19, y: 6 }, { x: 20, y: 6 }, { x: 22, y: 6 }] as const;
+
+export function officeMapForStaff(staffCount: number): readonly string[] {
+  const overflow = OVERFLOW_DESKS.slice(0, Math.max(0, staffCount - 8));
+  if (overflow.length === 0) return OFFICE_MAP;
+  const rows = [...OFFICE_MAP];
+  for (const { x, y } of overflow) {
+    rows[y] = rows[y].slice(0, x) + 'U' + rows[y].slice(x + 1);
+  }
+  return rows;
+}

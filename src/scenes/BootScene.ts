@@ -6,8 +6,8 @@ export class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
 
   preload(): void {
-    const { background, facilities } = OFFICE_ART;
-    this.load.image(background.key, background.src);
+    const { backgrounds, facilities } = OFFICE_ART;
+    for (const background of Object.values(backgrounds)) this.load.image(background.key, background.src);
     this.load.spritesheet(facilities.key, facilities.src, { frameWidth: facilities.size, frameHeight: facilities.size });
     for (const h of Object.values(HOWTO_ART)) this.load.image(h.key, h.src);
     // src가 지정된 에셋(M8 이후 도트 PNG)만 실제로 로드한다.
