@@ -16,6 +16,7 @@ export const isEquipped = (s: GameState, id: string): boolean => Object.values(s
 /** 구매할 수 없는 이유 (없으면 null) */
 export function buyBlockedReason(s: GameState, it: Item): string | null {
   if (isOwned(s, it.id)) return '이미 가지고 있습니다';
+  if (it.gachaOnly) return '코스튬 뽑기로만 얻을 수 있습니다';
   if (!isUnlocked(s, it)) return '아직 살 수 없습니다';
   if (s.money < it.price) return '돈이 부족합니다';
   return null;

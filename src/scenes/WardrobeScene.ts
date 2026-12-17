@@ -16,7 +16,8 @@ const DEPARTMENTS = [
     label: SLOT_KO[slot],
     items: itemsForSlot(slot).filter((it) => it.slots.length === 1),
   })),
-  { label: '세트', items: ITEMS.filter((it) => it.slots.length > 1) },
+  { label: '세트', items: ITEMS.filter((it) => it.slots.length > 1 && !it.gachaOnly) },
+  { label: '뽑기', items: ITEMS.filter((it) => it.gachaOnly) },
 ];
 
 const GOLD = '#f6cd8c';
@@ -144,11 +145,11 @@ export class WardrobeScene extends Phaser.Scene {
     c.textRight(`내 돈 ${money(s.money)}`, GAME_WIDTH - 12, 10, '#a6e7c1');
 
     DEPARTMENTS.forEach(({ label }, i) => {
-      const x = 12 + i * 77;
+      const x = 12 + i * 66;
       const selected = i === this.tab;
-      c.rect(x, 31, 71, 20, selected ? '#51436d' : '#232b40');
-      if (selected) c.rect(x, 49, 71, 2, LILAC);
-      c.textCenter(label, 36, selected ? '#f7eeff' : MUTED, 11, x + 35);
+      c.rect(x, 31, 60, 20, selected ? '#51436d' : '#232b40');
+      if (selected) c.rect(x, 49, 60, 2, LILAC);
+      c.textCenter(label, 36, selected ? '#f7eeff' : MUTED, 11, x + 30);
     });
 
     this.drawItems();
@@ -193,18 +194,18 @@ export class WardrobeScene extends Phaser.Scene {
       c.rect(16, y, 246, 15, selected ? '#383751' : '#252e43');
       if (selected) c.rect(16, y, 2, 15, LILAC);
       c.text(it.label, 23, y + 3, selected ? '#fff6ff' : MUTED, 9);
-      const status = worn ? '착용 중' : owned ? '보유' : locked ? `${RANK_KO[it.unlock]}부터` : money(it.price);
+      const status = worn ? '착용 중' : owned ? '보유' : it.gachaOnly ? '뽑기 전용' : locked ? `${RANK_KO[it.unlock]}부터` : money(it.price);
       c.textRight(status, 256, y + 3, worn ? '#a6e7c1' : locked ? MUTED : GOLD, 9);
     });
 
     const it = this.items[this.row];
     c.rect(19, 128, 240, 1, '#343d56');
     c.text(it.label, 19, 134, '#f7eeff', 9);
-    c.textRight(money(it.price), 257, 134, GOLD, 9);
+    c.textRight(it.gachaOnly ? '뽑기 전용' : money(it.price), 257, 134, GOLD, 9);
     (Object.entries(it.effects) as [EffectKind, number][]).forEach(([kind, value], i) => {
       c.text(effectLabel(kind, value), 19, 147 + i * 11, '#a6e7c1', 9);
     });
-    if (it.slots.length > 1) c.textRight('상의 + 하의', 257, 165, MUTED, 9);
+    if (it.slots.length > 1) c.textRight(it.slots.length > 2 ? '상의 + 하의 + 신발' : '상의 + 하의', 257, 147, MUTED, 9);
     if (this.items.length > VISIBLE_ROWS) {
       c.textRight(`${this.row + 1} / ${this.items.length}`, 257, 165, MUTED, 9);
     }

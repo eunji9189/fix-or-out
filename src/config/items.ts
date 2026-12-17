@@ -17,6 +17,7 @@ export const EFFECT_CAP = 0.15;
 
 export interface Item {
   id: string; label: string; slots: Slot[]; price: number; unlock: Rank; effects: Partial<Effects>; color: number;
+  gachaOnly?: boolean; // 상점에서 팔지 않고 코스튬 뽑기로만 얻는다 (price는 0)
 }
 export const ITEMS: readonly Item[] = [
   { id: 'hair_twoblock', label: '깔끔한 투블럭', slots: ['hair'], price: 50_000, unlock: 'RESEARCHER', effects: { meetingPass: 0.03 }, color: 0x1f2937 },
@@ -44,7 +45,17 @@ export const ITEMS: readonly Item[] = [
   { id: 'bottom_pleats', label: '샴페인 핀턱 슬랙스', slots: ['bottom'], price: 620_000, unlock: 'SENIOR', effects: { lateWindow: 7, moveSpeed: 0.04 }, color: 0xd8b18b },
   { id: 'shoes_loafers', label: '버건디 페니 로퍼', slots: ['shoes'], price: 560_000, unlock: 'RESEARCHER', effects: { moveSpeed: 0.07 }, color: 0x883e51 },
   { id: 'acc_brooch', label: '달빛 진주 브로치', slots: ['acc'], price: 950_000, unlock: 'PRINCIPAL', effects: { meetingPass: 0.07, promoScore: 0.05 }, color: 0xffe5ab },
+  // ---- 뽑기 전용 코스튬 세트 (config/gacha.ts). 외형은 시안 확정 전까지 색만 바뀌는 더미 ----
+  { id: 'gacha_idol', label: '아이돌 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { meetingPass: 0.08, stressGain: 0.04 }, color: 0xff7eb6, gachaOnly: true },
+  { id: 'gacha_santa', label: '산타걸 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { stressGain: 0.08, meetingPass: 0.04 }, color: 0xd9342b, gachaOnly: true },
+  { id: 'gacha_suit', label: '수트 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { reportScore: 0.08, promoScore: 0.04 }, color: 0x1c2233, gachaOnly: true },
+  { id: 'gacha_athena', label: '아테네 장군 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { promoScore: 0.06, reportScore: 0.06 }, color: 0xd4a93c, gachaOnly: true },
+  { id: 'gacha_dino', label: '공룡 잠옷 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { stressGain: 0.10, pcStamina: 0.04 }, color: 0x6cbf5a, gachaOnly: true },
+  { id: 'gacha_mouse', label: '노란 전기쥐 잠옷', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { codeSpeed: 0.08, moveSpeed: 0.04 }, color: 0xf7d33c, gachaOnly: true },
+  { id: 'gacha_cloi', label: 'LG전자 클로이 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { testSpeed: 0.08, codeSpeed: 0.05 }, color: 0xeef1f5, gachaOnly: true },
 ];
+/** 상점에서 파는 아이템 (뽑기 전용 제외) */
+export const STORE_ITEMS: readonly Item[] = ITEMS.filter((it) => !it.gachaOnly);
 export const itemById = (id: string): Item => {
   const it = ITEMS.find((x) => x.id === id);
   if (!it) throw new Error(`unknown item ${id}`);
