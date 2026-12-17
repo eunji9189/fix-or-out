@@ -8,6 +8,7 @@ import { drawCharFrame, lookWithOutfit, playerLook } from '../core/PixelArt';
 import { money } from '../core/format';
 import { buyBlockedReason, buyItem, equipEffects, isEquipped, isOwned, isUnlocked, itemsForSlot, outfitItems, toggleEquip, tryOnItem } from '../systems/WardrobeSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
+import { setTouchKeys } from '../ui/TouchControls';
 
 const NAV_MS = 100;
 const VISIBLE_ROWS = 4;
@@ -43,6 +44,8 @@ export class WardrobeScene extends Phaser.Scene {
   constructor() { super('Wardrobe'); }
 
   create(): void {
+    setTouchKeys([{ label: 'R 초기화', key: 'R' }, { label: 'H 머리', key: 'H' }]); // 모바일: 키보드 전용 키를 버튼으로
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => setTouchKeys([]));
     this.tab = 0;
     this.row = 0;
     this.firstRow = 0;

@@ -19,8 +19,9 @@ const KEY: Record<string, { code: string; keyCode: number }> = {
 };
 
 function fire(type: 'keydown' | 'keyup', name: string): void {
-  const k = KEY[name];
-  const e = new KeyboardEvent(type, { code: k.code, key: k.code === 'Space' ? ' ' : k.code, bubbles: true, cancelable: true });
+  const letter = /^[A-Z]$/.test(name);
+  const k = letter ? { code: `Key${name}`, keyCode: name.charCodeAt(0) } : KEY[name];
+  const e = new KeyboardEvent(type, { code: k.code, key: letter ? name.toLowerCase() : k.code === 'Space' ? ' ' : k.code, bubbles: true, cancelable: true });
   // Phaser는 legacy keyCode로 키를 구분한다 (생성자로 못 넣는 브라우저 대비)
   Object.defineProperty(e, 'keyCode', { get: () => k.keyCode });
   Object.defineProperty(e, 'which', { get: () => k.keyCode });
@@ -42,11 +43,22 @@ const CSS = `
 #touch-ui .small { width: 54px; height: 54px; font-size: 12px; background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.5); }
 #touch-ui .back { right: max(150px, calc(env(safe-area-inset-right) + 122px)); bottom: 28px; }
 #touch-ui .pause { right: max(16px, env(safe-area-inset-right)); top: 12px; width: 60px; height: 60px; font-size: 15px; background: rgba(239,68,68,.3); border-color: rgba(239,68,68,.9); }
+#touch-ui .keys { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: 150px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+#touch-ui .xkey { position: static; width: auto; min-width: 74px; height: 40px; padding: 0 12px; border-radius: 12px; font-size: 14px; background: rgba(103,232,249,.25); border-color: rgba(103,232,249,.9); }
+#touch-ui .kbd { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: none; flex-direction: column; gap: 4px; align-items: center;
+  padding: 6px; border-radius: 10px; background: rgba(15,23,42,.72); border: 1px solid rgba(255,255,255,.3); pointer-events: auto; touch-action: none; }
+#touch-ui .kbd.show { display: flex; }
+#touch-ui .kbd .row { display: flex; gap: 4px; }
+#touch-ui .kbd .k { width: 34px; height: 36px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; font-size: 16px;
+  background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.55); border-radius: 6px; }
+#touch-ui .kbd .k.on { background: rgba(250,204,21,.7); color: #0f172a; }
 #rotate-hint { position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   background: #14121c; color: #fff; font-family: sans-serif; text-align: center; font-size: 18px; }
 #rotate-hint .ico { font-size: 56px; animation: rot 1.6s ease-in-out infinite; }
 @keyframes rot { 0%,30% { transform: rotate(0); } 70%,100% { transform: rotate(-90deg); } }
 @media (max-height: 420px) {
+  #touch-ui .keys { bottom: 112px; }
+  #touch-ui .kbd .k { width: 30px; height: 30px; font-size: 14px; }
   #touch-ui .stick { width: 104px; height: 104px; bottom: 14px; left: 16px; }
   #touch-ui .knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
   #touch-ui .act { width: 88px; height: 88px; bottom: 14px; right: 16px; }
@@ -54,6 +66,30 @@ const CSS = `
 }
 @media (orientation: portrait) { #rotate-hint { display: flex; } #touch-ui { display: none; } }
 `;
+
+let kbdEl: HTMLElement | null = null;
+let keysEl: HTMLElement | null = null;
+
+/** 코딩 중에만 화면 키보드를 보여 준다 (터치 기기에서만 동작) */
+export function setTouchKeyboard(on: boolean): void {
+  kbdEl?.classList.toggle('show', on);
+}
+
+/** 화면별 추가 키 버튼(예: 옷장의 R). 빈 배열이면 모두 숨긴다 */
+export function setTouchKeys(keys: { label: string; key: string }[]): void {
+  if (!keysEl) return;
+  keysEl.replaceChildren();
+  for (const { label, key } of keys) {
+    const b = document.createElement('div');
+    b.className = 'btn xkey';
+    b.textContent = label;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120);
+      fire('keydown', key); fire('keyup', key);
+    });
+    keysEl.appendChild(b);
+  }
+}
 
 export function initTouchControls(): void {
   if (!isTouchDevice()) return;
@@ -73,7 +109,9 @@ export function initTouchControls(): void {
     <div class="stick"><div class="knob"></div></div>
     <div class="btn small back">취소</div>
     <div class="btn small pause">ESC</div>
-    <div class="btn act">작업</div>`;
+    <div class="btn act">확인</div>
+    <div class="keys"></div>
+    <div class="kbd">${['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((r) => `<div class="row">${[...r].map((c) => `<div class="k" data-k="${c}">${c}</div>`).join('')}</div>`).join('')}</div>`;
   document.body.appendChild(root);
 
   const stick = root.querySelector<HTMLElement>('.stick')!;
@@ -131,15 +169,20 @@ export function initTouchControls(): void {
   bindButton('.back', 'back');
   bindButton('.pause', 'escape');
 
+  // 글자 키보드(코딩 입력용): 탭하면 해당 글자 키를 누른 것으로 처리
+  kbdEl = root.querySelector<HTMLElement>('.kbd');
+  keysEl = root.querySelector<HTMLElement>('.keys');
+  kbdEl!.addEventListener('pointerdown', (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>('.k');
+    if (!k) return;
+    e.preventDefault();
+    k.classList.add('on');
+    setTimeout(() => k.classList.remove('on'), 120);
+    fire('keydown', k.dataset.k!); fire('keyup', k.dataset.k!);
+  });
+
   // 길게 누르기 메뉴/확대/스크롤 방지
   for (const t of ['contextmenu', 'gesturestart']) document.addEventListener(t, (e) => e.preventDefault());
   document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 
-  // 첫 터치에서 전체화면 + 가로 고정을 시도한다 (지원 안 하는 브라우저는 조용히 무시)
-  const lock = (): void => {
-    const el = document.documentElement;
-    const full = el.requestFullscreen ? el.requestFullscreen() : Promise.resolve();
-    void full.then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => undefined);
-  };
-  window.addEventListener('pointerdown', lock, { once: true });
 }

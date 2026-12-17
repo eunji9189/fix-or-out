@@ -31,13 +31,11 @@ import type { DriveTestData } from './DriveTestScene';
 import type { EndSceneData } from './EndScene';
 import { TaskWorld, type ActionResult } from '../systems/TaskStateMachine';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
-import { isTouchDevice } from '../ui/TouchControls';
+import { setTouchKeyboard } from '../ui/TouchControls';
 import { drawButton, framePalette } from '../ui/TitleArt';
 import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
 
 const STEP_MS = 100; // 한 칸 이동 시간 (운동 효과가 있으면 5% 빨라진다)
-const TOUCH = isTouchDevice();
-const AUTO_TYPE_MS = 450; // 모바일: 키가 뜨고 자동으로 눌리기까지
 const CELL = OFFICE_CELL_SIZE;
 const VEHICLE_PX = VEHICLE_SIZE * CELL;
 const BOSS_SEATED_HEIGHT = 21;
@@ -60,9 +58,6 @@ export class OfficeScene extends Phaser.Scene {
   private doorGlow!: Phaser.GameObjects.Graphics;
   private doorAnchor: Vec = { x: CLIENT_POS.x, y: 0 };
   private input2!: InputManager;
-  private autoKey: string | null = null; // 모바일 자동 코딩: 현재 기다리는 키
-  private autoSeq = 0;
-  private autoAt = 0;
   private sprite!: Phaser.GameObjects.Sprite;
   private bossSprite!: Phaser.GameObjects.Sprite;
   private highlight!: Phaser.GameObjects.Graphics;
@@ -189,6 +184,8 @@ export class OfficeScene extends Phaser.Scene {
     this.subG = this.add.graphics().setDepth(590);
 
     this.input2 = new InputManager(this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => setTouchKeyboard(false));
+    this.events.on(Phaser.Scenes.Events.PAUSE, () => setTouchKeyboard(false));
     // 테마 색 액자(5px) 안쪽에 HUD를 둬서 테두리와 겹치지 않게 한다
     const pal = framePalette(gameState.officeTheme);
     const IN = 5, bottomY = GAME_HEIGHT - IN - 16;
@@ -258,7 +255,6 @@ export class OfficeScene extends Phaser.Scene {
       if (dir) this.tryStep(dir);
     }
     for (let k = this.input2.consumeKey(); k; k = this.input2.consumeKey()) this.typeAtStation(k, time);
-    if (TOUCH) this.autoType(time);
     if (this.input2.consumeCancel()) this.report(this.world.releaseHeld(), time);
     if (this.input2.consumeAction() && !this.moving) this.interact(time);
     if (this.input2.isActionHeld() && !this.moving) this.holdWork(dtSec, time);
@@ -269,7 +265,7 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   // ---- 일시정지 / 퇴근 ----
-  private openPause(): void { this.paused = true; this.pauseRow = 0; this.confirmResign = false; this.drawPause(); this.pauseScr.image.setVisible(true); }
+  private openPause(): void { setTouchKeyboard(false); this.paused = true; this.pauseRow = 0; this.confirmResign = false; this.drawPause(); this.pauseScr.image.setVisible(true); }
   private closePause(): void { this.paused = false; this.pauseScr.image.setVisible(false); }
   private pauseItems(): string[] { return isDevRun() ? DEV_RUN_PAUSE_ITEMS : devAccess() ? DEV_PAUSE_ITEMS : BASE_PAUSE_ITEMS; }
 
@@ -546,19 +542,6 @@ export class OfficeScene extends Phaser.Scene {
     if (r) this.report(r, time);
   }
 
-  /** 모바일: 키보드가 없으므로 화면에 뜬 코딩 키를 잠시 보여준 뒤 알아서 눌러 준다 */
-  private autoType(time: number): void {
-    const st = this.targetStation();
-    const t = st ? this.world.taskAt(st) : undefined;
-    const key = t?.state === 'IN_PROGRESS' ? t.typeKey : null;
-    if (!key || this.moving) { this.autoKey = null; return; }
-    if (this.autoKey !== key + this.autoSeq) { this.autoKey = key + this.autoSeq; this.autoAt = time + AUTO_TYPE_MS; return; }
-    if (time < this.autoAt) return;
-    this.autoSeq += 1; // 같은 글자가 연속으로 나와도 새 입력으로 취급
-    this.autoKey = null;
-    this.typeAtStation(key, time);
-  }
-
   private holdWork(dtSec: number, time: number): void {
     const st = this.targetStation();
     if (!st) return;
@@ -671,6 +654,7 @@ export class OfficeScene extends Phaser.Scene {
     const tt = ts ? this.world.taskAt(ts) : undefined;
     this.hint.set(tt?.state === 'IN_PROGRESS' && tt.typeKey ? '' : tt?.state === 'IN_PROGRESS' && this.world.stepDef(tt).mode === 'hold' ? 'Space를 꾹 누르세요' : '');
     this.drawKeyPopup(tt?.state === 'IN_PROGRESS' && tt.typeKey ? tt : undefined);
+    setTouchKeyboard(!!tt && tt.state === 'IN_PROGRESS' && !!tt.typeKey); // 모바일: 코딩 중엔 화면 키보드
     this.drawDoorGlow();
     const s = this.world.stats;
     this.hudLeft.set(`${gameState.day}일차 ${RANK_KO[gameState.rank]}  평판 ${Math.round(gameState.reputation)}`);
