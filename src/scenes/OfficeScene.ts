@@ -12,7 +12,7 @@ import { artRect, BOSS_SEAT } from '../config/maps/officeArt';
 import { BOSS_HOME, CLIENT_POS, GARAGE_TOP, OFFICE_CELL_SIZE, officeMapForStaff, OFFICE_START, OVERFLOW_DESKS } from '../config/maps/office';
 import { RANK_KO, RESOURCE_KO, TILE_KO } from '../config/text';
 import { GameClock, formatClock } from '../core/GameClock';
-import { gameState } from '../core/GameState';
+import { gameState, isDevRun } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { LabelText } from '../core/LabelText';
 import { RNG } from '../core/RNG';
@@ -39,6 +39,7 @@ const CLIENT_ITEMS = ['회의실에서 상담하기', '차고지에서 차량 �
 const STATION_TILES: Partial<Record<string, StationKind>> = { pc: 'PC', build: 'BUILD', car: 'VEHICLE' };
 const DEV = import.meta.env.DEV;
 const PAUSE_ITEMS = DEV ? ['계속하기', '게임 방법', '퇴근하기', '[개발용] 모든 업무 완료하고 퇴근'] : ['계속하기', '게임 방법', '퇴근하기'];
+const DEV_RUN_PAUSE_ITEMS = [...PAUSE_ITEMS, '타이틀로 돌아가기'];
 
 /** 근무 화면: 이동(M1) + 업무 루프(M2) + 하루 루프(M3: 상사 AI, 일시정지, 퇴근) + 성장(M5: 체력/커피, 회의/보고 이벤트, 직급별 시설) */
 export class OfficeScene extends Phaser.Scene {
@@ -248,12 +249,14 @@ export class OfficeScene extends Phaser.Scene {
   // ---- 일시정지 / 퇴근 ----
   private openPause(): void { this.paused = true; this.pauseRow = 0; this.drawPause(); this.pauseScr.image.setVisible(true); }
   private closePause(): void { this.paused = false; this.pauseScr.image.setVisible(false); }
+  private pauseItems(): string[] { return isDevRun() ? DEV_RUN_PAUSE_ITEMS : PAUSE_ITEMS; }
 
   private updatePause(time: number): void {
     const dir = this.input2.pollMove(time);
     if (dir && (dir === 'up' || dir === 'down') && time - this.lastNav >= 120) {
       this.lastNav = time;
-      this.pauseRow = (this.pauseRow + (dir === 'down' ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length;
+      const count = this.pauseItems().length;
+      this.pauseRow = (this.pauseRow + (dir === 'down' ? 1 : count - 1)) % count;
       this.drawPause();
     }
     if (this.input2.consumePause()) { this.closePause(); return; }
@@ -261,7 +264,8 @@ export class OfficeScene extends Phaser.Scene {
       if (this.pauseRow === 0) this.closePause();
       else if (this.pauseRow === 1) this.openHowTo();
       else if (this.pauseRow === 2) { this.closePause(); this.endDay(); }
-      else { this.closePause(); this.devFinishDay(); }
+      else if (this.pauseRow === 3) { this.closePause(); this.devFinishDay(); }
+      else this.scene.start('Title');
     }
   }
 
@@ -275,10 +279,11 @@ export class OfficeScene extends Phaser.Scene {
   private drawPause(): void {
     const c = this.pauseScr.clear('rgba(0,0,0,0.6)');
     // 항목 수(개발용 항목 포함)에 맞춰 패널 높이와 안내 줄 위치를 정한다
-    const hintY = 116 + PAUSE_ITEMS.length * 18 + 4;
+    const items = this.pauseItems();
+    const hintY = 116 + items.length * 18 + 4;
     c.rect(110, 80, 260, hintY + 18 - 80, '#1b2a41').rect(110, 80, 260, 2, '#facc15');
     c.textCenter('일시정지', 92, '#facc15', 14);
-    PAUSE_ITEMS.forEach((it, i) => {
+    items.forEach((it, i) => {
       const sel = i === this.pauseRow;
       c.textCenter(`${sel ? '> ' : '   '}${it}`, 116 + i * 18, sel ? '#ffffff' : '#94a3b8');
     });

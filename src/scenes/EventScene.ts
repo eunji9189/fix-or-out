@@ -3,7 +3,7 @@ import { EVENT_DEFS, GARAGE_QUESTIONS, type EventId } from '../config/events';
 import { GAME_WIDTH } from '../config/constants';
 import { RANK_KO } from '../config/text';
 import { PROMOTION } from '../config/balance';
-import { gameState } from '../core/GameState';
+import { gameState, isDevRun } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { RNG } from '../core/RNG';
 import {
@@ -22,6 +22,7 @@ export interface EventSceneData {
   clockMin?: number; // 게임 시각 (회의 지각 판정)
   /** 고객사 회의 장소: room=회의실 상담 / garage=차고지 차량 시연(주행 + 질의) */
   venue?: 'room' | 'garage';
+  previewDrive?: boolean;
   docDone?: boolean; // 오늘 문서 업무를 끝냈는가 (보고 보너스)
   onDone: (r: EventDone) => void;
 }
@@ -45,6 +46,7 @@ export class EventScene extends Phaser.Scene {
   private drive: DriveGame | null = null;
   private driveLast = 0;
   private driveBonus = false;
+  private previewDrive = false;
   private flash: { text: string; color: string; until: number } | null = null;
   private perf = 0;
   private presentation = 0;
@@ -62,18 +64,30 @@ export class EventScene extends Phaser.Scene {
     const def = EVENT_DEFS[d.id];
     const count = d.id === 'PROMOTION' ? 3 + Math.floor(this.rankStep() / 2) : def.count;
     const garage = d.id === 'CLIENT' && d.venue === 'garage';
+    this.previewDrive = garage && isDevRun() && d.previewDrive === true;
     const pool = garage ? [...GARAGE_QUESTIONS, ...def.pool.slice(0, 2)] : def.pool;
     this.quiz = buildQuiz(d.id, new RNG(), bonus, Math.min(count, pool.length), pool);
     this.input2 = new InputManager(this);
     this.scr = new ScreenCanvas(this, 'scr_event');
-    this.draw(0);
+    const time = this.game.loop.time;
+    if (this.previewDrive) this.startDrive(time);
+    this.draw(time);
     (window as unknown as { __fixOutEvent?: unknown }).__fixOutEvent = this;
   }
 
   private rankStep(): number { return ['RESEARCHER', 'SENIOR', 'PRINCIPAL', 'PART_LEAD', 'TEAM_LEAD', 'DIRECTOR', 'LAB_HEAD'].indexOf(gameState.rank); }
 
+  private startDrive(time: number): void {
+    this.drive = new DriveGame(new RNG());
+    this.driveLast = time;
+    this.phase = 'drive';
+  }
+
   update(time: number): void {
-    this.input2.consumePause();
+    if (this.input2.consumePause() && this.previewDrive) {
+      this.scene.start('Title');
+      return;
+    }
     if (this.finished) return;
     const dir = this.input2.pollMove(time);
     const action = this.input2.consumeAction();
@@ -90,7 +104,7 @@ export class EventScene extends Phaser.Scene {
         if (action) { this.rhythm = new RhythmGame(new RNG(), time); this.phase = 'rhythm'; }
         break;
       case 'driveReady':
-        if (action) { this.drive = new DriveGame(new RNG()); this.driveLast = time; this.phase = 'drive'; }
+        if (action) this.startDrive(time);
         break;
       case 'drive': {
         const g = this.drive!;
@@ -159,7 +173,8 @@ export class EventScene extends Phaser.Scene {
   private finish(): void {
     this.finished = true;
     this.data0.onDone({ id: this.data0.id, success: this.result.success, lines: this.result.lines });
-    if (this.data0.overlay) { this.scene.stop(); this.scene.resume('Office'); }
+    if (this.previewDrive) this.scene.start('Title');
+    else if (this.data0.overlay) { this.scene.stop(); this.scene.resume('Office'); }
     else if (gameState.rank === 'DIVISION_HEAD') this.scene.start('End', { kind: 'ending' }); // 본부장 진급 = 엔딩
     else this.scene.start('Prep'); // 진급 심사는 끝나면 출근 준비 화면으로
   }
@@ -214,6 +229,7 @@ export class EventScene extends Phaser.Scene {
         c.rect(RX + g.lane * LW + 17, carY - 10, 26, 34, gameState.gender === 'F' ? '#f472b6' : '#3b82f6').rect(RX + g.lane * LW + 21, carY - 4, 18, 8, '#bfdbfe');
         c.text(`회피 ${g.passed}   충돌 ${g.hits}`, 16, 40, '#e5e7eb');
         c.textRight(`${Math.min(g.spawned, g.total)}/${g.total}`, GAME_WIDTH - 16, 40, '#9ca3af');
+        if (this.previewDrive) c.text('좌/우: 차선 변경     Esc: 타이틀', 8, 252, '#94a3b8', 9);
         break;
       }
       case 'rhythm': {

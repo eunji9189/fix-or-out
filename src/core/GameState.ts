@@ -75,6 +75,22 @@ export function newGameState(): GameState {
 export const gameState: GameState = newGameState();
 export const resetGameState = (): void => { Object.assign(gameState, newGameState()); };
 
+let devRun = false;
+export const isDevRun = (): boolean => import.meta.env.DEV && devRun;
+
+export function startDevRun(rank: Rank): void {
+  devRun = true;
+  resetGameState();
+  gameState.rank = rank;
+  gameState.playerName = '테스트';
+}
+
+export function endDevRun(): void {
+  if (!isDevRun()) return;
+  devRun = false;
+  resetGameState();
+}
+
 /** 퇴근 정산 결과를 진행 상태에 반영 */
 export function applyDayResult(s: GameState, r: DailyResult, resourcesLeft: Resources): void {
   s.reputation = r.repAfter;
