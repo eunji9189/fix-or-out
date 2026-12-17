@@ -31,10 +31,13 @@ import type { DriveTestData } from './DriveTestScene';
 import type { EndSceneData } from './EndScene';
 import { TaskWorld, type ActionResult } from '../systems/TaskStateMachine';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
+import { isTouchDevice } from '../ui/TouchControls';
 import { drawButton, framePalette } from '../ui/TitleArt';
 import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
 
 const STEP_MS = 100; // 한 칸 이동 시간 (운동 효과가 있으면 5% 빨라진다)
+const TOUCH = isTouchDevice();
+const AUTO_TYPE_MS = 450; // 모바일: 키가 뜨고 자동으로 눌리기까지
 const CELL = OFFICE_CELL_SIZE;
 const VEHICLE_PX = VEHICLE_SIZE * CELL;
 const BOSS_SEATED_HEIGHT = 21;
@@ -57,6 +60,9 @@ export class OfficeScene extends Phaser.Scene {
   private doorGlow!: Phaser.GameObjects.Graphics;
   private doorAnchor: Vec = { x: CLIENT_POS.x, y: 0 };
   private input2!: InputManager;
+  private autoKey: string | null = null; // 모바일 자동 코딩: 현재 기다리는 키
+  private autoSeq = 0;
+  private autoAt = 0;
   private sprite!: Phaser.GameObjects.Sprite;
   private bossSprite!: Phaser.GameObjects.Sprite;
   private highlight!: Phaser.GameObjects.Graphics;
@@ -252,6 +258,7 @@ export class OfficeScene extends Phaser.Scene {
       if (dir) this.tryStep(dir);
     }
     for (let k = this.input2.consumeKey(); k; k = this.input2.consumeKey()) this.typeAtStation(k, time);
+    if (TOUCH) this.autoType(time);
     if (this.input2.consumeCancel()) this.report(this.world.releaseHeld(), time);
     if (this.input2.consumeAction() && !this.moving) this.interact(time);
     if (this.input2.isActionHeld() && !this.moving) this.holdWork(dtSec, time);
@@ -537,6 +544,19 @@ export class OfficeScene extends Phaser.Scene {
     if (!st) return;
     const r = this.world.typeKey(st, key);
     if (r) this.report(r, time);
+  }
+
+  /** 모바일: 키보드가 없으므로 화면에 뜬 코딩 키를 잠시 보여준 뒤 알아서 눌러 준다 */
+  private autoType(time: number): void {
+    const st = this.targetStation();
+    const t = st ? this.world.taskAt(st) : undefined;
+    const key = t?.state === 'IN_PROGRESS' ? t.typeKey : null;
+    if (!key || this.moving) { this.autoKey = null; return; }
+    if (this.autoKey !== key + this.autoSeq) { this.autoKey = key + this.autoSeq; this.autoAt = time + AUTO_TYPE_MS; return; }
+    if (time < this.autoAt) return;
+    this.autoSeq += 1; // 같은 글자가 연속으로 나와도 새 입력으로 취급
+    this.autoKey = null;
+    this.typeAtStation(key, time);
   }
 
   private holdWork(dtSec: number, time: number): void {

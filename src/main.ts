@@ -20,6 +20,7 @@ import { OfficeScene } from './scenes/OfficeScene';
 import { PlaceholderDemoScene } from './scenes/PlaceholderDemoScene';
 import { PrepScene } from './scenes/PrepScene';
 import { initCloud } from './systems/CloudSystem';
+import { initTouchControls } from './ui/TouchControls';
 
 function start(): void {
   const game = new Phaser.Game({
@@ -38,6 +39,8 @@ function start(): void {
     scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, DriveTestScene, HireScene, StoreScene, WardrobeScene, GachaScene, OfficeThemeScene, TitleScene, EndScene, CreateScene, HowToScene,
       DevMenuScene],
   });
+
+  initTouchControls();
 
   window.addEventListener('resize', () => {
     game.scale.setZoom(computeZoom(window.innerWidth, window.innerHeight));
