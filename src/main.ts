@@ -20,9 +20,10 @@ import { OfficeScene } from './scenes/OfficeScene';
 import { PlaceholderDemoScene } from './scenes/PlaceholderDemoScene';
 import { PrepScene } from './scenes/PrepScene';
 import { initCloud } from './systems/CloudSystem';
-import { initTouchControls } from './ui/TouchControls';
+import { applyRotation, initTouchControls, viewSize } from './ui/TouchControls';
 
 function start(): void {
+  initTouchControls(); // 세로 화면 회전 클래스를 게임 생성 전에 적용
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -33,17 +34,19 @@ function start(): void {
     roundPixels: true,
     scale: {
       mode: Phaser.Scale.NONE,
-      zoom: computeZoom(window.innerWidth, window.innerHeight),
-      autoCenter: Phaser.Scale.CENTER_BOTH,
+      zoom: computeZoom(viewSize().w, viewSize().h),
+      autoCenter: Phaser.Scale.NO_CENTER, // 중앙 정렬은 CSS(flex)로 — 세로 화면 회전 시에도 맞게
     },
     scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, DriveTestScene, HireScene, StoreScene, WardrobeScene, GachaScene, OfficeThemeScene, TitleScene, EndScene, CreateScene, HowToScene,
       DevMenuScene],
   });
 
-  initTouchControls();
 
   window.addEventListener('resize', () => {
-    game.scale.setZoom(computeZoom(window.innerWidth, window.innerHeight));
+    applyRotation();
+    const v = viewSize();
+    game.scale.setZoom(computeZoom(v.w, v.h));
+    game.scale.refresh();
   });
 }
 

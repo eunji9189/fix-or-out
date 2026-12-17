@@ -4,6 +4,22 @@
  * 게임 로직은 키보드 입력만 보므로, 터치는 window에 합성 KeyboardEvent를 보내 키보드로 변환한다.
  */
 
+/** 게임이 실제로 보여지는 크기. 세로 화면이면 90도 돌려 그리므로 가로·세로를 바꿔 돌려준다 */
+export function viewSize(): { w: number; h: number; rotated: boolean } {
+  const w = window.innerWidth, h = window.innerHeight;
+  return isTouchDevice() && h > w ? { w: h, h: w, rotated: true } : { w, h, rotated: false };
+}
+
+/** 세로 화면이면 html에 rot 클래스를 붙이고 회전용 크기 변수를 갱신한다 */
+export function applyRotation(): void {
+  const { rotated } = viewSize();
+  const root = document.documentElement;
+  root.classList.toggle('rot', rotated);
+  root.style.setProperty('--rw', `${window.innerHeight}px`);
+  root.style.setProperty('--rh', `${window.innerWidth}px`);
+  root.style.setProperty('--sw', `${window.innerWidth}px`);
+}
+
 export function isTouchDevice(): boolean {
   return window.matchMedia('(pointer: coarse) and (hover: none)').matches; // 주 입력이 터치인 기기(폰·태블릿)만. 터치스크린 노트북은 제외
 }
@@ -52,10 +68,6 @@ const CSS = `
 #touch-ui .kbd .k { width: 34px; height: 36px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; font-size: 16px;
   background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.55); border-radius: 6px; }
 #touch-ui .kbd .k.on { background: rgba(250,204,21,.7); color: #0f172a; }
-#rotate-hint { position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  background: #14121c; color: #fff; font-family: sans-serif; text-align: center; font-size: 18px; }
-#rotate-hint .ico { font-size: 56px; animation: rot 1.6s ease-in-out infinite; }
-@keyframes rot { 0%,30% { transform: rotate(0); } 70%,100% { transform: rotate(-90deg); } }
 @media (max-height: 420px) {
   #touch-ui .keys { bottom: 112px; }
   #touch-ui .kbd .k { width: 30px; height: 30px; font-size: 14px; }
@@ -64,7 +76,8 @@ const CSS = `
   #touch-ui .act { width: 88px; height: 88px; bottom: 14px; right: 16px; }
   #touch-ui .back { bottom: 14px; right: 116px; width: 46px; height: 46px; }
 }
-@media (orientation: portrait) { #rotate-hint { display: flex; } #touch-ui { display: none; } }
+/* 세로 화면(회전 잠금 등)이면 게임과 컨트롤을 90도 돌려 가로처럼 보여 준다 */
+html.rot #game, html.rot #touch-ui { position: fixed; left: 0; top: 0; right: auto; bottom: auto; width: var(--rw); height: var(--rh); transform-origin: 0 0; transform: translateX(var(--sw)) rotate(90deg); }
 `;
 
 let kbdEl: HTMLElement | null = null;
@@ -98,11 +111,9 @@ export function initTouchControls(): void {
   style.textContent = CSS;
   document.head.appendChild(style);
 
-  const hint = document.createElement('div');
-  hint.id = 'rotate-hint';
-  hint.innerHTML = '<div class="ico">📱</div><div>기기를 가로로 돌려주세요</div>';
-  document.body.appendChild(hint);
-
+  applyRotation();
+  window.addEventListener('resize', applyRotation);
+  window.addEventListener('orientationchange', applyRotation);
   const root = document.createElement('div');
   root.id = 'touch-ui';
   root.innerHTML = `
@@ -131,6 +142,7 @@ export function initTouchControls(): void {
     const r = stick.getBoundingClientRect();
     let dx = e.clientX - (r.left + r.width / 2);
     let dy = e.clientY - (r.top + r.height / 2);
+    if (document.documentElement.classList.contains('rot')) [dx, dy] = [dy, -dx]; // 화면 90도 회전 보정
     const len = Math.hypot(dx, dy);
     if (len > RADIUS) { dx = (dx / len) * RADIUS; dy = (dy / len) * RADIUS; }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
