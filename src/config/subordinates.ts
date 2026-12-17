@@ -63,7 +63,7 @@ export const DOC_DUE_BONUS = 1.1;
 /** 업무 분배 담당: TO와 무관한 별도 1명. 지시함 옆에 서서 업무를 부하 책상으로 나눠 준다. 가격은 선임급. */
 export const DISPATCHER_FEE = SUB_TIER.SENIOR.fee;
 export const DISPATCHER_UNLOCK: Rank = 'SENIOR';
-export const DISPATCHER_POS = { x: 1, y: 2 }; // 지시함 왼쪽
+export const DISPATCHER_POS = { x: 4, y: 2 }; // 지시함 오른쪽
 export const DISPATCH_MIN = 10; // 업무 하나를 나눠 주는 간격 (게임 분, 선임급 속도 1.0 기준)
 
 export const SUB_NAMES: readonly string[] = [
