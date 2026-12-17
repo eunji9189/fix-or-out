@@ -13,12 +13,17 @@ import { toFor } from '../systems/SubordinateSystem';
 import { carryCapFor, intelLevel, intelUnlocked, isBurnout, promotionStatus, skillLevel } from '../systems/ProgressionSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 
-/** 위/아래로 줄을 옮긴다: 리소스 줄들 > 채용·Store 줄(좌/우로 고름) > 출근하기 */
-type Row = ResourceKey | 'SIDE' | 'GO';
-const ROWS: Row[] = [...RESOURCE_KEYS, 'SIDE', 'GO'];
+/**
+ * 처음엔 '팀 예산' / '내 돈' 중 하나를 좌/우로 고르고(위/아래로 출근하기까지 이동), Space로 들어간다.
+ * 팀 예산 안: 리소스 줄들 > 부하 채용. 내 돈 안: Store. Esc로 다시 나온다.
+ */
+type Mode = 'TOP' | 'TEAM' | 'PERSONAL';
+type TeamRow = ResourceKey | 'HIRE';
+const TEAM_ROWS: TeamRow[] = [...RESOURCE_KEYS, 'HIRE'];
 /** BTNS 안의 위치 */
 const GO_BTN = 0;
-const SIDE_BTNS = [1, 2] as const;
+const HIRE_BTN = 1;
+const STORE_BTN = 2;
 const BTNS = [
   { label: '출근하기', scene: 'Office', x: 8, y: 218, w: 228, h: 24, color: '#16a34a' },
   { label: '부하 채용', scene: 'Hire', x: 14, y: 120, w: 216, h: 17, color: '#2563eb' },
@@ -33,8 +38,10 @@ export class PrepScene extends Phaser.Scene {
   private input2!: InputManager;
   private scr!: ScreenCanvas;
   private cart: Cart = emptyCart();
-  private row = 0;
-  private side = 0; // 0: 부하 채용, 1: Store
+  private mode: Mode = 'TOP';
+  private topCol = 0; // 0: 팀 예산, 1: 내 돈
+  private onGo = false; // TOP에서 출근하기 줄에 있는가
+  private row = 0; // TEAM 안의 줄
   private lastNav = 0;
 
   constructor() { super('Prep'); }
@@ -45,7 +52,7 @@ export class PrepScene extends Phaser.Scene {
     }
     this.cart = carryCart && cartTotal(carryCart) <= gameState.teamBudget ? carryCart : emptyCart(); // 채용으로 예산이 줄었으면 비운다
     carryCart = null;
-    this.row = 0; this.side = 0;
+    this.row = 0; this.topCol = 0; this.onGo = false; this.mode = 'TOP';
     this.input2 = new InputManager(this);
     this.scr = new ScreenCanvas(this, 'scr_prep');
     BTNS.forEach(({ x, y, w, h }, index) => {
@@ -57,27 +64,37 @@ export class PrepScene extends Phaser.Scene {
   }
 
   update(time: number): void {
-    if (this.input2.consumePause() && isDevRun()) {
-      this.scene.start('Title');
-      return;
+    if (this.input2.consumePause()) {
+      if (this.mode !== 'TOP') { this.mode = 'TOP'; this.draw(); }
+      else if (isDevRun()) { this.scene.start('Title'); return; }
     }
     const dir = this.input2.pollMove(time);
     if (dir && time - this.lastNav >= NAV_REPEAT_MS) {
       this.lastNav = time;
-      if (dir === 'up') this.row = (this.row + ROWS.length - 1) % ROWS.length;
-      else if (dir === 'down') this.row = (this.row + 1) % ROWS.length;
-      else {
-        const r = ROWS[this.row];
-        if (r === 'SIDE') this.side = dir === 'right' ? 1 : 0;
-        else if (r === 'GO') { /* 한 개뿐이라 좌/우는 무시 */ }
-        else this.cart = adjustCart(this.cart, r, dir === 'right' ? 1 : -1, gameState.teamBudget);
-      }
+      this.move(dir);
       this.draw();
     }
     if (this.input2.consumeAction()) {
-      const r = ROWS[this.row];
-      if (r === 'GO') this.open(GO_BTN);
-      else if (r === 'SIDE') this.open(SIDE_BTNS[this.side]);
+      if (this.mode === 'TOP') {
+        if (this.onGo) this.open(GO_BTN);
+        else { this.mode = this.topCol === 0 ? 'TEAM' : 'PERSONAL'; this.draw(); }
+      } else if (this.mode === 'PERSONAL') this.open(STORE_BTN);
+      else if (TEAM_ROWS[this.row] === 'HIRE') this.open(HIRE_BTN);
+    }
+  }
+
+  private move(dir: string): void {
+    if (this.mode === 'TOP') {
+      if (dir === 'up' || dir === 'down') this.onGo = !this.onGo;
+      else if (!this.onGo) this.topCol = dir === 'right' ? 1 : 0;
+    } else if (this.mode === 'TEAM') {
+      const n = TEAM_ROWS.length;
+      if (dir === 'up') this.row = (this.row + n - 1) % n;
+      else if (dir === 'down') this.row = (this.row + 1) % n;
+      else {
+        const r = TEAM_ROWS[this.row];
+        if (r !== 'HIRE') this.cart = adjustCart(this.cart, r, dir === 'right' ? 1 : -1, gameState.teamBudget);
+      }
     }
   }
 
@@ -89,12 +106,20 @@ export class PrepScene extends Phaser.Scene {
   }
 
   /** 테두리 패널 (제목 줄 포함) */
-  private panel(c: ScreenCanvas, x: number, y: number, w: number, h: number, title: string, color: string): void {
+  private panel(c: ScreenCanvas, x: number, y: number, w: number, h: number, title: string, color: string, focus = false): void {
+    if (focus) {
+      // 지금 고른 영역: 밝은 바탕 + 굵은 노란 테두리
+      const f = '#facc15';
+      c.rect(x - 2, y - 2, w + 4, h + 4, f).rect(x, y, w, h, '#24406b');
+      c.text(title, x + 6, y + 4, '#ffffff', 9);
+      return;
+    }
     c.rect(x, y, w, h, '#16233a').rect(x, y, w, 1, color).rect(x, y + h - 1, w, 1, '#334155').rect(x, y, 1, h, '#334155').rect(x + w - 1, y, 1, h, '#334155');
     c.text(title, x + 6, y + 4, color, 9);
   }
 
   private button(c: ScreenCanvas, x: number, y: number, w: number, h: number, label: string, sel: boolean, on: string): void {
+    if (sel) c.rect(x - 2, y - 2, w + 4, h + 4, '#facc15');
     c.rect(x, y, w, h, sel ? on : '#334155');
     c.text(`${sel ? '> ' : '   '}${label}`, x + 6, y + Math.floor((h - 11) / 2), '#ffffff');
   }
@@ -104,18 +129,21 @@ export class PrepScene extends Phaser.Scene {
     const c = this.scr.clear('#1b2a41');
     const total = cartTotal(this.cart);
     const promo = PROMOTION[s.rank];
-    const cur = ROWS[this.row];
+    const { mode } = this;
+    const teamFocus = mode === 'TOP' ? !this.onGo && this.topCol === 0 : mode === 'TEAM';
+    const myFocus = mode === 'TOP' ? !this.onGo && this.topCol === 1 : mode === 'PERSONAL';
+    const teamRow = mode === 'TEAM' ? TEAM_ROWS[this.row] : null;
     c.text(`${s.day}일차  ${RANK_KO[s.rank]}  ${s.playerName}`, 8, 6, '#facc15', 14);
     c.textRight(`${yearOf(s.day)}년차   08:30 출근 준비`, GAME_WIDTH - 8, 8, '#9ca3af');
     c.text(`평판 ${Math.round(s.reputation)}/100    진급 연속일 ${s.streakDays}/${promo?.days ?? '-'}    상사 신뢰 ${s.bossTrust}`, 8, 26, '#e5e7eb');
 
     // 왼쪽: 팀 예산으로 쓰는 영역 (리소스 구매 + 부하 채용)
-    this.panel(c, 8, 40, 228, 100, `팀 예산 ${money(s.teamBudget)}`, '#86efac');
+    this.panel(c, 8, 40, 228, 100, `${teamFocus ? '> ' : ''}팀 예산 ${money(s.teamBudget)}`, '#86efac', teamFocus);
     c.textRight(`부하 ${s.subs.length}/${toFor(s)}명`, 230, 44, '#a5f3fc', 9);
     c.text('리소스', 18, 56, '#9ca3af', 9).text('보유', 98, 56, '#9ca3af', 9).text('구매', 130, 56, '#9ca3af', 9).text('비용', 176, 56, '#9ca3af', 9);
     RESOURCE_KEYS.forEach((k, i) => {
       const y = 68 + i * 13;
-      const sel = ROWS[this.row] === k;
+      const sel = teamRow === k;
       const dim = UNUSED_RESOURCES.includes(k);
       const col = sel ? '#ffffff' : dim ? '#64748b' : '#cbd5e1';
       if (sel) c.rect(12, y - 2, 220, 13, '#334155');
@@ -138,7 +166,8 @@ export class PrepScene extends Phaser.Scene {
     SKILL_KEYS.forEach((k, i) => c.text(`${SKILL_KO[k]} Lv${skillLevel(s.skillXp[k])} (${s.skillXp[k]})`, 360, 54 + i * 11, '#93c5fd', 9));
 
     // 오른쪽 가운데: 개인 돈으로 이용하는 Store
-    this.panel(c, 244, 104, 228, 36, `내 돈 ${money(s.money)}`, '#fcd34d');
+    this.panel(c, 244, 104, 228, 36, `${myFocus ? '> ' : ''}내 돈 ${money(s.money)}`, '#fcd34d', myFocus);
+    if (mode === 'TOP' && myFocus) c.textRight('Space: 들어가기', 466, 108, '#facc15', 9);
 
     // 왼쪽 아래: 오늘 일정 + 출근하기
     c.text('오늘 일정', 8, 148, '#9ca3af', 9);
@@ -157,10 +186,13 @@ export class PrepScene extends Phaser.Scene {
       ps.checks.forEach((ck, i) => c.text(`${ck.ok ? 'O' : 'X'} ${ck.label} ${ck.cur !== '-' ? `(${ck.cur})` : ''}`, 244, 161 + i * 11, ck.ok ? '#86efac' : '#94a3b8', 9));
     } else c.text('최고 직급입니다', 244, 148, '#facc15', 9);
     BTNS.forEach(({ label, x, y, w, h, color }, index) => {
-      const sel = index === GO_BTN ? cur === 'GO' : cur === 'SIDE' && SIDE_BTNS[this.side] === index;
+      const sel = index === GO_BTN ? mode === 'TOP' && this.onGo : index === HIRE_BTN ? teamRow === 'HIRE' : mode === 'PERSONAL';
       this.button(c, x, y, w, h, label, sel, color);
     });
-    c.text('위/아래: 선택     좌/우: 수량 조절 · 채용/Store 고르기     Space: 확인', 8, 254, '#64748b', 9);
+    const hint = mode === 'TOP' ? '좌/우: 팀 예산·내 돈 고르기     위/아래: 출근하기     Space: 확인'
+      : mode === 'TEAM' ? '위/아래: 선택     좌/우: 수량 조절     Space: 채용     Esc: 뒤로'
+        : 'Space: Store 열기     Esc: 뒤로';
+    c.text(hint, 8, 254, '#64748b', 9);
     if (isDevRun()) c.textRight('Esc: 타이틀', GAME_WIDTH - 8, 254, '#94a3b8', 9);
     c.refresh();
   }
