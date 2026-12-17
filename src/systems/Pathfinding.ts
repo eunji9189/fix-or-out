@@ -1,5 +1,5 @@
 import type { Facing } from '../config/assets';
-import { DELTA, isSolid, type GridMap, type Vec } from './Grid';
+import { DELTA, VEHICLE_SIZE, isSolid, vehicleAnchorAt, type GridMap, type Vec } from './Grid';
 
 const DIRS: Facing[] = ['up', 'down', 'left', 'right'];
 
@@ -34,9 +34,14 @@ export function findPath(map: GridMap, from: Vec, goals: readonly Vec[], blocked
   return null;
 }
 
-export const adjacent = (a: Vec, b: Vec): boolean => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
-
-/** 칸 b에 인접한 4방향 이동 가능 칸 */
+/** 대상과 맞닿은 이동 가능 칸 (차량은 2x2 외곽 전체). */
 export function neighborsOf(map: GridMap, b: Vec): Vec[] {
-  return DIRS.map((d) => ({ x: b.x + DELTA[d].x, y: b.y + DELTA[d].y })).filter((p) => !isSolid(map, p.x, p.y));
+  const anchor = vehicleAnchorAt(map, b.x, b.y);
+  const { x, y } = anchor ?? b;
+  const size = anchor ? VEHICLE_SIZE : 1;
+  const neighbors: Vec[] = [];
+  for (let i = 0; i < size; i++) {
+    neighbors.push({ x: x + i, y: y - 1 }, { x: x + i, y: y + size }, { x: x - 1, y: y + i }, { x: x + size, y: y + i });
+  }
+  return neighbors.filter((p) => !isSolid(map, p.x, p.y));
 }
