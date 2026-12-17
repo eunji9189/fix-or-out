@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { SPRITES, TILESETS, charFrame, tileIndex, type Facing, type TileName } from '../config/assets';
 import { RANK_BALANCE, STATION_COUNTS, rankIndex } from '../config/balance';
-import { SLOTS, itemById } from '../config/items';
 import { dispatcherSheetKey, playerSheetKey } from '../core/PlaceholderGenerator';
 import { DISPATCHER_POS, SUB_TYPE_KO } from '../config/subordinates';
 import { CHAR_H, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config/constants';
@@ -22,7 +21,7 @@ import { evaluateDay } from '../systems/EvaluationSystem';
 import { DELTA, applyUnlocks, interactTarget, parseMap, step, type Vec } from '../systems/Grid';
 import { amountMulFor, closeDayEvents, settleDay, targetMulFor } from '../systems/ProgressionSystem';
 import { dispatchEveryFor, dueBonusFor, lowMorale, praise, subInfo, toFor } from '../systems/SubordinateSystem';
-import { equipEffects } from '../systems/WardrobeSystem';
+import { equipEffects, outfitItems } from '../systems/WardrobeSystem';
 import { TaskSpawner } from '../systems/TaskSpawner';
 import { lateMinute } from '../systems/EventSystem';
 import type { EventDone, EventSceneData } from './EventScene';
@@ -143,8 +142,7 @@ export class OfficeScene extends Phaser.Scene {
     this.doorGlow = this.add.graphics().setDepth(400);
     this.highlight = this.add.graphics().setDepth(500);
     // 착용한 코스튬이 반영된 플레이어 시트 (조합마다 한 번만 생성)
-    const outfitItems = [...new Set(SLOTS.map((sl) => gameState.equipped[sl]).filter((v): v is string => !!v))].map(itemById);
-    this.sprite = this.add.sprite(0, 0, playerSheetKey(this, gameState.gender, outfitItems), charFrame('down', 0)).setOrigin(0, 0);
+    this.sprite = this.add.sprite(0, 0, playerSheetKey(this, gameState.gender, outfitItems(gameState.equipped)), charFrame('down', 0)).setOrigin(0, 0);
     this.sprite.setPosition(this.pos.x * TILE_SIZE, this.pos.y * TILE_SIZE - (CHAR_H - TILE_SIZE)).setDepth(this.pos.y);
     this.bossSprite = this.add.sprite(BOSS_HOME.x * TILE_SIZE, BOSS_HOME.y * TILE_SIZE - (CHAR_H - TILE_SIZE), SPRITES.boss.key, charFrame('down', 0))
       .setOrigin(0, 0).setDepth(BOSS_HOME.y);

@@ -31,6 +31,12 @@ export const ITEMS: readonly Item[] = [
   { id: 'acc_glasses', label: '블루라이트 안경', slots: ['acc'], price: 70_000, unlock: 'RESEARCHER', effects: { pcStamina: 0.05 }, color: 0x38bdf8 },
   { id: 'acc_watch', label: '스마트워치', slots: ['acc'], price: 200_000, unlock: 'SENIOR', effects: { timeGrace: 5 }, color: 0x22d3ee },
   { id: 'set_suit', label: '맞춤 정장 (상의+하의)', slots: ['top', 'bottom'], price: 1_500_000, unlock: 'LAB_HEAD', effects: { promoScore: 0.05, reportScore: 0.05 }, color: 0x0f172a },
+  { id: 'hair_rose', label: '로즈 브라운 보브', slots: ['hair'], price: 480_000, unlock: 'RESEARCHER', effects: { meetingPass: 0.06 }, color: 0x99516b },
+  { id: 'top_tweed', label: '라벤더 트위드 재킷', slots: ['top'], price: 790_000, unlock: 'SENIOR', effects: { stressGain: 0.08, reportScore: 0.06 }, color: 0xad8dc9 },
+  { id: 'top_velvet', label: '미드나잇 벨벳 블레이저', slots: ['top'], price: 1_240_000, unlock: 'TEAM_LEAD', effects: { reportScore: 0.10, promoScore: 0.04 }, color: 0x41456f },
+  { id: 'bottom_pleats', label: '샴페인 핀턱 슬랙스', slots: ['bottom'], price: 620_000, unlock: 'SENIOR', effects: { lateWindow: 7, moveSpeed: 0.04 }, color: 0xd8b18b },
+  { id: 'shoes_loafers', label: '버건디 페니 로퍼', slots: ['shoes'], price: 560_000, unlock: 'RESEARCHER', effects: { moveSpeed: 0.07 }, color: 0x883e51 },
+  { id: 'acc_brooch', label: '달빛 진주 브로치', slots: ['acc'], price: 950_000, unlock: 'PRINCIPAL', effects: { meetingPass: 0.07, promoScore: 0.05 }, color: 0xffe5ab },
 ];
 export const itemById = (id: string): Item => {
   const it = ITEMS.find((x) => x.id === id);
