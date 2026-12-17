@@ -13,6 +13,8 @@ const END_MS = 1400;
 
 export interface DriveTestData {
   /** 끝났을 때 호출: ratio = 피한 장애물 비율(0~1), skipped = Esc로 건너뜀 */
+  /** true: 근무 화면 없이 단독 실행(개발용 바로가기). 끝나면 개발용 메뉴로 돌아간다 */
+  standalone?: boolean;
   onDone: (r: { ratio: number; passed: number; total: number; skipped: boolean }) => void;
 }
 
@@ -62,6 +64,7 @@ export class DriveTestScene extends Phaser.Scene {
     this.finished = true;
     const g = this.game0;
     this.data0.onDone({ ratio: skipped ? 0 : g.ratio, passed: g.passed, total: g.total, skipped });
+    if (this.data0.standalone) { this.scene.start('DevMenu'); return; }
     this.scene.stop();
     this.scene.resume('Office');
   }
