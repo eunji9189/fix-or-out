@@ -13,6 +13,7 @@ const BUTTONS = [
   ...RANKS.map((rank) => ({ label: `${RANK_KO[rank]}로 시작`, rank, scene: 'Prep' } as const)),
   { label: '차량 주행 테스트 (회피/충돌)', rank: 'RESEARCHER', scene: 'DriveTest' },
   { label: '해고 장면 (권고사직)', rank: 'RESEARCHER', scene: 'End', kind: 'out' },
+  { label: '퇴사 장면 (스스로 퇴사)', rank: 'RESEARCHER', scene: 'End', kind: 'resign' },
   { label: '게임 클리어 (본부장 엔딩)', rank: 'DIVISION_HEAD', scene: 'End', kind: 'ending' },
 ] as const;
 

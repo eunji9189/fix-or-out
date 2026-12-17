@@ -104,7 +104,7 @@ export class HowToScene extends Phaser.Scene {
           c.rect(8, 176, GAME_WIDTH - 16, 1, '#334155');
           c.text('방향키 : 이동 (바라보는 쪽이 대상)', 8, 192, '#e5e7eb', 9);
           c.text('Space : 바라보는 곳 사용하기', 8, 206, '#e5e7eb', 9);
-          c.text('Esc : 일시정지 / 퇴근', 8, 220, '#e5e7eb', 9);
+          c.text('Esc : 일시정지 / 퇴근 / 퇴사', 8, 220, '#e5e7eb', 9);
         },
       },
       {
