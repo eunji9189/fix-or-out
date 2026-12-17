@@ -1,12 +1,11 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
-import { ACTIVITIES, SKILL_KO, type ActivityId } from '../config/growth';
+import { ACTIVITIES, INTELLIGENCE_KO, INTEL_MAX_LEVEL, SKILL_KO, type ActivityId, type StudyKey } from '../config/growth';
 import { advanceDay, gameState } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { money } from '../core/format';
-import { SKILL_KEYS, type SkillKey } from '../model/Player';
-import { applyActivity, blockedReason, slotsFor } from '../systems/ActivitySystem';
-import { promotionStatus, skillLevel } from '../systems/ProgressionSystem';
+import { applyActivity, blockedReason, slotsFor, studyTargets } from '../systems/ActivitySystem';
+import { carryCapFor, intelLevel, promotionStatus, skillLevel } from '../systems/ProgressionSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 
 const NAV_MS = 110;
@@ -42,7 +41,8 @@ export class AfterWorkScene extends Phaser.Scene {
     if (dir && time - this.lastNav >= NAV_MS) {
       this.lastNav = time;
       if (this.picking) {
-        if (dir === 'up' || dir === 'down') this.skillRow = (this.skillRow + (dir === 'down' ? 1 : SKILL_KEYS.length - 1)) % SKILL_KEYS.length;
+        const n = studyTargets(gameState).length;
+        if (dir === 'up' || dir === 'down') this.skillRow = (this.skillRow + (dir === 'down' ? 1 : n - 1)) % n;
       } else if (dir === 'up' || dir === 'down') this.row = (this.row + (dir === 'down' ? 1 : this.rows - 1)) % this.rows;
       this.draw();
     }
@@ -51,7 +51,7 @@ export class AfterWorkScene extends Phaser.Scene {
   }
 
   private confirm(): void {
-    if (this.picking) { this.picking = false; this.doActivity('study', SKILL_KEYS[this.skillRow]); return; }
+    if (this.picking) { this.picking = false; this.doActivity('study', studyTargets(gameState)[this.skillRow]); return; }
     if (this.row === ACTIVITIES.length || this.left === 0) { this.next(); return; } // 내일 출근 / 슬롯 소진 후 Space
     const a = ACTIVITIES[this.row];
     if (blockedReason(gameState, a.id)) { this.draw(); return; }
@@ -59,7 +59,7 @@ export class AfterWorkScene extends Phaser.Scene {
     this.doActivity(a.id);
   }
 
-  private doActivity(id: ActivityId, skill?: SkillKey): void {
+  private doActivity(id: ActivityId, skill?: StudyKey): void {
     const msg = applyActivity(gameState, id, skill);
     this.log.push(msg);
     this.used += 1;
@@ -106,13 +106,17 @@ export class AfterWorkScene extends Phaser.Scene {
     if (next.ready) c.textRight('내일 아침: 진급 심사!', GAME_WIDTH - 8, 212, '#facc15', 9);
 
     if (this.picking) {
-      c.rect(250, 70, 200, 100, '#0f172a').rect(250, 70, 200, 2, '#facc15');
-      c.text('어떤 스킬을 공부할까요?', 258, 78, '#facc15', 9);
-      SKILL_KEYS.forEach((k, i) => {
+      const targets = studyTargets(s);
+      c.rect(230, 62, 240, 24 + targets.length * 16 + 22, '#0f172a').rect(230, 62, 240, 2, '#facc15');
+      c.text('무엇을 공부할까요?', 238, 70, '#facc15', 9);
+      targets.forEach((k, i) => {
         const sel = i === this.skillRow;
-        c.text(`${sel ? '>' : ' '} ${SKILL_KO[k]}  Lv${skillLevel(s.skillXp[k])}  (XP ${s.skillXp[k]})`, 258, 96 + i * 16, sel ? '#ffffff' : '#9ca3af', 9);
+        const label = k === 'intel'
+          ? `${INTELLIGENCE_KO}  Lv${intelLevel(s.intelXp)}${intelLevel(s.intelXp) >= INTEL_MAX_LEVEL ? ' MAX' : ''}  (XP ${s.intelXp})  동시에 ${carryCapFor(s)}개 들기`
+          : `${SKILL_KO[k]}  Lv${skillLevel(s.skillXp[k])}  (XP ${s.skillXp[k]})`;
+        c.text(`${sel ? '>' : ' '} ${label}`, 238, 88 + i * 16, sel ? '#ffffff' : k === 'intel' ? '#c4b5fd' : '#9ca3af', 9);
       });
-      c.text('Esc: 취소', 258, 158, '#64748b', 9);
+      c.text('Esc: 취소', 238, 88 + targets.length * 16 + 4, '#64748b', 9);
     }
     c.text('위/아래: 선택     Space: 확인', 8, 254, '#64748b', 9);
     c.refresh();

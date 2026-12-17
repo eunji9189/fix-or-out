@@ -12,9 +12,9 @@ export const OFFICE_MAP: readonly string[] = [
   "#......................#",
   "#.II.PP.PP.PP..BB.B..S.#",
   "#......................#",
-  "#.C#.#.#.UU.UU.UU.UU.#.#",
-  "#.#..................###",
-  "#...##......UU.UU.UU.#.#",
+  "##C#.....UU.UU.UU.UU.#.#",
+  "#....................###",
+  "###.##......UU.UU.UU.#.#",
   "#......................#",
   "#gggggggggggggggggggggg#",
   "###g#ggVgggVgggVgggg####",
@@ -23,5 +23,5 @@ export const OFFICE_MAP: readonly string[] = [
   "########################",
 ];
 export const OFFICE_START = { x: 9, y: 6 };
-export const BOSS_HOME = { x: 21, y: 3 };
+export const BOSS_HOME = { x: 21, y: 1 }; // 상사 책상(S) 바로 윗 칸
 export const CLIENT_POS = { x: 12, y: 1 };

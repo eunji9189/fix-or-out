@@ -24,6 +24,41 @@ describe('즉시 단계 자동 회수', () => {
   });
 });
 
+describe('들기 교체 / 지능(동시에 들 업무 수)', () => {
+  const carryAt = (w: TaskWorld, typeId: string, stepIndex: number) => {
+    const t = w.spawnById(typeId, 5000); t.stepIndex = stepIndex; t.state = 'CARRIED'; w.hand.push(t); return t;
+  };
+  it('빌드가 끝나 자리를 막고 있어도, 빌드 업무를 들고 있으면 맞바꿔서 교착이 풀린다', () => {
+    const w = mk(); w.resources.board = 9;
+    const a = w.spawnById('bugfix', 5000); a.stepIndex = 1; a.state = 'CARRIED'; w.carried = a;
+    w.pressStation(S(w, 'b1')); w.tick(540 + 40); expect(a.state).toBe('STEP_DONE');
+    const b = carryAt(w, 'bugfix', 1); // 다음 빌드 업무를 이미 들었다 (손 1칸)
+    expect(w.pressStation(S(w, 'b1')).code).toBe('SWAPPED');
+    expect(b.state).toBe('IN_PROGRESS'); expect(S(w, 'b1').taskId).toBe(b.id);
+    expect(w.carried).toBe(a); expect(a.state).toBe('CARRIED'); expect(w.hand).toHaveLength(1);
+  });
+  it('들고 있는 업무를 올릴 수 없는 자리면 교체하지 않고 HANDS_FULL', () => {
+    const w = mk();
+    const a = w.spawnById('bugfix', 5000); a.stepIndex = 1; a.state = 'CARRIED'; w.carried = a;
+    w.pressStation(S(w, 'b1')); w.tick(540 + 40);
+    carryAt(w, 'doc', 0); // 손: doc만 (PC 단계)
+    expect(w.pressStation(S(w, 'b1')).code).toBe('HANDS_FULL');
+    expect(a.state).toBe('STEP_DONE');
+  });
+  it('handCap 2면 두 개를 들고, 세 번째는 못 든다', () => {
+    const w = mk(); w.handCap = 2; w.spawnById('doc', 180); w.spawnById('doc', 180); w.spawnById('doc', 180);
+    expect(w.pressInbox().code).toBe('TOOK'); expect(w.pressInbox().code).toBe('TOOK');
+    expect(w.hand).toHaveLength(2); expect(w.pressInbox().code).toBe('HANDS_FULL');
+  });
+  it('두 개를 들고 있으면 스테이션 종류에 맞는 업무를 올린다', () => {
+    const w = mk(); w.handCap = 2;
+    const doc = carryAt(w, 'doc', 0); const build = carryAt(w, 'bugfix', 1);
+    expect(w.pressStation(S(w, 'b1')).task).toBe(build);
+    expect(w.pressStation(S(w, 'pc1')).task).toBe(doc);
+    expect(w.hand).toHaveLength(0);
+  });
+});
+
 describe('TaskWorld 상태 머신', () => {
   it('지시함에서 집으면 CARRIED, 손이 차 있으면 못 집는다', () => {
     const w = mk(); w.spawnById('doc', 180); w.spawnById('doc', 180);

@@ -20,6 +20,16 @@ export const XP_PER_VALUE = 5;
 export const EDU_XP = 6;
 export const emptySkills = (): Skills => ({ coding: 0, doc: 0, hwTest: 0, comm: 0 });
 
+// ---- 지능 스탯: 자기계발로 키우고, 레벨이 오를수록 한 번에 들 수 있는 업무가 늘어난다 (선임연구원부터, 최대 3개) ----
+export const INTELLIGENCE_KO = '지능';
+export const INTELLIGENCE_MIN_RANK_IDX = 1; // SENIOR부터 효과가 있고 자기계발로 올릴 수 있다
+/** 누적 XP가 이 값 이상이면 해당 지능 레벨 (인덱스 = 레벨). 레벨 + 1 = 동시에 들 수 있는 업무 수 */
+export const INTEL_LEVEL_XP: readonly number[] = [0, 36, 90];
+/** 완료한 업무 1건당 얻는 지능 XP (선임연구원부터) */
+export const INTEL_XP_PER_TASK = 1;
+export const INTEL_MAX_LEVEL = INTEL_LEVEL_XP.length - 1;
+export type StudyKey = SkillKey | 'intel';
+
 // ---- 체력 / 스트레스 (PLAN 13장) ----
 export const START_STAMINA = 100;
 export const MAX_STAMINA_CAP = 130;
@@ -56,7 +66,7 @@ export const DOOR_EVENT_KO: Record<DoorEvent, string> = { WEEKLY: '팀 주간회
 export type ActivityId = 'study' | 'game' | 'exercise' | 'hobby' | 'rest' | 'party' | 'overtime';
 export interface ActivityDef { id: ActivityId; label: string; cost: number; desc: string; disabled?: string }
 export const ACTIVITIES: readonly ActivityDef[] = [
-  { id: 'study', label: '자기계발', cost: 30_000, desc: '고른 스킬 XP +12, 스트레스 +5' },
+  { id: 'study', label: '자기계발', cost: 30_000, desc: '스킬/지능 XP +12, 스트레스 +5' },
   { id: 'game', label: '게임', cost: 0, desc: '스트레스 -15, 체력 +10' },
   { id: 'exercise', label: '운동', cost: 10_000, desc: '최대 체력 +1, 다음 날 이동 속도 +5%' },
   { id: 'hobby', label: '취미', cost: 20_000, desc: '스트레스 -10, 소통 XP +6' },

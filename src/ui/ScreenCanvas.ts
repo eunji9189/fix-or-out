@@ -35,6 +35,25 @@ export class ScreenCanvas {
     drawLabel(this.ctx, s, x, y, color, size);
     return this;
   }
+  /** 폭(maxW)을 넘으면 공백 단위로(안 되면 글자 단위로) 줄바꿈해서 그린다. 그린 줄 수를 돌려준다. */
+  wrap(s: string, x: number, y: number, maxW: number, color = '#ffffff', size: FontSize = 11, lineH = 12): number {
+    const lines: string[] = [];
+    let cur = '';
+    const push = (t: string): void => { lines.push(t); cur = ''; };
+    for (const word of s.split(' ')) {
+      const next = cur ? `${cur} ${word}` : word;
+      if (labelWidth(next, size) <= maxW) { cur = next; continue; }
+      if (cur) push(cur);
+      cur = '';
+      for (const ch of word) { // 단어 하나가 너무 길면 글자 단위로 자른다
+        if (labelWidth(cur + ch, size) > maxW && cur) push(cur);
+        cur += ch;
+      }
+    }
+    if (cur) lines.push(cur);
+    lines.forEach((l, i) => this.text(l, x, y + i * lineH, color, size));
+    return lines.length;
+  }
   textRight(s: string, xRight: number, y: number, color = '#ffffff', size: FontSize = 11): this {
     return this.text(s, xRight - labelWidth(s, size), y, color, size);
   }

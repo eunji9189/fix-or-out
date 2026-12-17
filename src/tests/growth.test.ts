@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { PROMOTION, STATION_COUNTS, yearOf, type Rank } from '../config/balance';
 import { OFFICE_MAP, GARAGE_TOP } from '../config/maps/office';
-import { meetingDay } from '../config/growth';
+import { INTEL_MAX_LEVEL, meetingDay } from '../config/growth';
 import { advanceDay, newGameState } from '../core/GameState';
 import { RNG } from '../core/RNG';
 import type { Station } from '../model/Task';
-import { applyActivity, blockedReason, slotsFor } from '../systems/ActivitySystem';
+import { applyActivity, blockedReason, slotsFor, studyTargets } from '../systems/ActivitySystem';
+import { carryCapFor, intelLevel } from '../systems/ProgressionSystem';
 import { evaluateDay } from '../systems/EvaluationSystem';
 import {
   RhythmGame, answerQuiz, applyReportResult, applyWeeklyResult, buildQuiz, quizPoints, quizRatio,
@@ -242,6 +243,16 @@ describe('퇴근 후 활동', () => {
     applyActivity(s, 'study', 'coding');
     expect(s.skillXp.coding).toBe(12); expect(s.money).toBe(270_000); expect(s.stress).toBe(5);
     s.money = 100; expect(blockedReason(s, 'study')).toBe('돈이 부족합니다'); expect(() => applyActivity(s, 'study', 'doc')).toThrow();
+  });
+  it('지능: 선임연구원부터 자기계발로 올리고, 레벨이 오를수록 들 수 있는 업무가 늘어 최대 3개', () => {
+    const s = newGameState(); s.money = 1_000_000;
+    expect(carryCapFor(s)).toBe(1); expect(studyTargets(s)).not.toContain('intel');
+    expect(() => applyActivity(s, 'study', 'intel')).toThrow(); // 연구원은 못 올린다
+    s.rank = 'SENIOR'; expect(studyTargets(s)).toContain('intel'); expect(carryCapFor(s)).toBe(1);
+    applyActivity(s, 'study', 'intel'); expect(s.intelXp).toBe(12); expect(carryCapFor(s)).toBe(1);
+    applyActivity(s, 'study', 'intel'); applyActivity(s, 'study', 'intel'); expect(s.intelXp).toBe(36); expect(carryCapFor(s)).toBe(2);
+    for (let i = 0; i < 5; i++) applyActivity(s, 'study', 'intel');
+    expect(intelLevel(s.intelXp)).toBe(INTEL_MAX_LEVEL); expect(carryCapFor(s)).toBe(3);
   });
   it('게임/운동/휴식/취미 효과', () => {
     const s = newGameState(); s.stress = 30; s.stamina = 50;
