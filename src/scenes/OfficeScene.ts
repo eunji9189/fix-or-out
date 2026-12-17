@@ -26,6 +26,7 @@ import { equipEffects, outfitItems } from '../systems/WardrobeSystem';
 import { TaskSpawner } from '../systems/TaskSpawner';
 import { lateMinute } from '../systems/EventSystem';
 import type { EventDone, EventSceneData } from './EventScene';
+import type { DriveTestData } from './DriveTestScene';
 import { TaskWorld, type ActionResult } from '../systems/TaskStateMachine';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
@@ -525,6 +526,21 @@ export class OfficeScene extends Phaser.Scene {
     };
     const m = MSG[r.code];
     if (m) this.showToast(m, time);
+    // 시험 차량에서 차량 시험을 직접 시작하면 주행 테스트 미니게임
+    if (r.code === 'STARTED' && r.task && r.task.steps[r.task.stepIndex] === 'VEHICLE_TEST') this.launchDriveTest(r.task);
+  }
+
+  private launchDriveTest(task: Task): void {
+    this.input2.reset();
+    const data: DriveTestData = {
+      onDone: (res) => {
+        const skip = res.skipped ? 0 : this.world.applyDriveTest(task, res.ratio);
+        this.pendingToast = res.skipped ? '주행 테스트를 건너뛰었습니다' : `주행 테스트 ${res.passed}/${res.total} 회피${skip > 0 ? `: 시험 시간 ${Math.round(skip)}분 단축` : ''}`;
+      },
+    };
+    this.scene.pause();
+    this.scene.launch('DriveTest', data);
+    this.events.once(Phaser.Scenes.Events.RESUME, () => this.input2.reset());
   }
 
   private showToast(text: string, time: number, ms = 1500): void { this.toast.set(text); this.toastUntil = time + ms; }

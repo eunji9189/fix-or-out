@@ -7,12 +7,13 @@ import { gameState, isDevRun } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { RNG } from '../core/RNG';
 import {
-  DRIVE_BONUS_RATIO, DRIVE_CAR_Y, DRIVE_TOTAL, DriveGame, RhythmGame, answerQuiz, applyClientResult, applyExecResult, applyReportResult, applyWeeklyResult, buildQuiz, commBonus, lateMinute, quizDone, quizMax,
+  DRIVE_BONUS_RATIO, DRIVE_TOTAL, DriveGame, RhythmGame, answerQuiz, applyClientResult, applyExecResult, applyReportResult, applyWeeklyResult, buildQuiz, commBonus, lateMinute, quizDone, quizMax,
   quizPoints, quizRatio, type QuizState,
 } from '../systems/EventSystem';
 import { performanceScore, promotionScore, resolvePromotion } from '../systems/ProgressionSystem';
 import { equipEffects } from '../systems/WardrobeSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
+import { drawDriveRoad } from '../ui/drawDrive';
 
 export interface EventDone { id: EventId; success: boolean; lines: string[] }
 export interface EventSceneData {
@@ -217,16 +218,7 @@ export class EventScene extends Phaser.Scene {
         break;
       case 'drive': {
         const g = this.drive!;
-        const RX = 150, RW = 180, RY = 36, RH = 206, LW = RW / 3;
-        c.rect(RX, RY, RW, RH, '#374151');
-        const off = Math.floor((time / 6) % 20);
-        for (let i = 1; i < 3; i++) for (let y = RY - 20 + off; y < RY + RH; y += 20) if (y >= RY && y + 10 <= RY + RH) c.rect(RX + i * LW - 1, y, 2, 10, '#e5e7eb');
-        for (const o of g.obstacles) {
-          const y = RY + Math.round(o.y * RH);
-          if (y >= RY && y + 20 <= RY + RH) c.rect(RX + o.lane * LW + 14, y, 32, 20, o.resolved ? '#7c2d12' : '#f97316');
-        }
-        const carY = RY + Math.round(DRIVE_CAR_Y * RH);
-        c.rect(RX + g.lane * LW + 17, carY - 10, 26, 34, gameState.gender === 'F' ? '#f472b6' : '#3b82f6').rect(RX + g.lane * LW + 21, carY - 4, 18, 8, '#bfdbfe');
+        drawDriveRoad(c, g, time, gameState.gender === 'F' ? '#f472b6' : '#3b82f6');
         c.text(`회피 ${g.passed}   충돌 ${g.hits}`, 16, 40, '#e5e7eb');
         c.textRight(`${Math.min(g.spawned, g.total)}/${g.total}`, GAME_WIDTH - 16, 40, '#9ca3af');
         if (this.previewDrive) c.text('좌/우: 차선 변경     Esc: 타이틀', 8, 252, '#94a3b8', 9);

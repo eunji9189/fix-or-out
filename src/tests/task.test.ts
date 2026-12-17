@@ -4,7 +4,7 @@ import { TASK_TYPES } from '../config/tasks';
 import { RNG } from '../core/RNG';
 import type { Station } from '../model/Task';
 import { TaskSpawner } from '../systems/TaskSpawner';
-import { TaskWorld } from '../systems/TaskStateMachine';
+import { DRIVE_TEST_MAX_SKIP, TaskWorld } from '../systems/TaskStateMachine';
 
 const mk = (): TaskWorld => {
   const st: Station[] = [
@@ -185,5 +185,28 @@ describe('TaskSpawner', () => {
   it('같은 시드면 같은 결과', () => {
     const a = new RNG(42), b = new RNG(42);
     expect([a.next(), a.next()]).toEqual([b.next(), b.next()]);
+  });
+});
+
+describe('차량 시험 주행 테스트 미니게임 보상', () => {
+  const start = (): { w: TaskWorld; t: ReturnType<TaskWorld['spawnById']> } => {
+    const w = mk(); const t = w.spawnById('bugfix', 5000); t.stepIndex = 2; t.state = 'CARRIED'; w.hand.push(t);
+    w.pressStation(S(w, 'v1')); expect(w.pressStation(S(w, 'v1')).code).toBe('STARTED');
+    return { w, t };
+  };
+  it('전부 피하면 시험 시간이 최대 비율만큼 줄어 더 빨리 끝난다', () => {
+    const { w, t } = start();
+    const skip = w.applyDriveTest(t, 1);
+    expect(skip).toBeCloseTo(40 * DRIVE_TEST_MAX_SKIP);
+    w.tick(540 + 40 * (1 - DRIVE_TEST_MAX_SKIP)); expect(t.state).toBe('STEP_DONE');
+  });
+  it('하나도 못 피하면 단축이 없고, 비율은 0~1로 제한된다', () => {
+    const { w, t } = start();
+    expect(w.applyDriveTest(t, 0)).toBe(0);
+    expect(w.applyDriveTest(t, 5)).toBeCloseTo(40 * DRIVE_TEST_MAX_SKIP);
+  });
+  it('차량 시험 단계가 아니면 아무 일도 없다', () => {
+    const w = mk(); const t = w.spawnById('doc', 5000);
+    expect(w.applyDriveTest(t, 1)).toBe(0);
   });
 });
