@@ -133,7 +133,7 @@ export class GachaScene extends Phaser.Scene {
     c.rect(305, 60, 88, 90, r.special ? '#3a3260' : '#293249');
     c.paint((ctx) => {
       const scale = 2;
-      const look = lookWithOutfit(playerLook(s.gender, s.baseHair), outfitItems(tryOnItem(s.equipped, r.item)));
+      const look = lookWithOutfit(playerLook(s.gender, s.baseHair), outfitItems(tryOnItem(s.equipped, r.item)), s.costumeOwnHair);
       drawCharFrame(ctx, look, 'down', 0, 349 - CHAR_W * scale / 2, 72, scale);
     });
     c.textCenter(r.item.label, 156, '#f7eeff', 11, 349);

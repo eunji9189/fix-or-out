@@ -94,6 +94,11 @@ export class WardrobeScene extends Phaser.Scene {
     }
 
     const key = this.input2.consumeKey();
+    if (key === 'H') {
+      gameState.costumeOwnHair = !gameState.costumeOwnHair;
+      this.msg = `뽑기 코스튬 머리: ${gameState.costumeOwnHair ? '내 머리' : '코스튬 전용 머리'}`;
+      redraw = true;
+    }
     if (key === 'R' && this.fitting) {
       this.fitting = null;
       this.msg = '피팅을 초기화했습니다';
@@ -222,9 +227,11 @@ export class WardrobeScene extends Phaser.Scene {
     c.textCenter('미리 입어보기', 69, LILAC, 9, 418);
     c.paint((ctx) => {
       const scale = 2; // 24x32 -> 48x64
-      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(s.equipped)), 'down', 0, 324 - CHAR_W * scale / 2, 84, scale);
-      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(this.fitting ?? s.equipped)), 'down', 0, 418 - CHAR_W * scale / 2, 84, scale);
+      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(s.equipped), s.costumeOwnHair), 'down', 0, 324 - CHAR_W * scale / 2, 84, scale);
+      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(this.fitting ?? s.equipped), s.costumeOwnHair), 'down', 0, 418 - CHAR_W * scale / 2, 84, scale);
     });
-    c.textCenter(this.fitting ? '피팅 중  /  R 초기화' : '상품을 고르면 바로 표시', 165, LILAC, 9, 371);
+    const costumeShown = outfitItems(this.fitting ?? s.equipped).some((it) => it.gachaOnly);
+    const caption = costumeShown ? `H 머리: ${s.costumeOwnHair ? '내 머리' : '전용 머리'}` : this.fitting ? '피팅 중  /  R 초기화' : '상품을 고르면 바로 표시';
+    c.textCenter(caption, 165, LILAC, 9, 371);
   }
 }
