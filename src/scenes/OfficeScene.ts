@@ -31,6 +31,7 @@ import type { DriveTestData } from './DriveTestScene';
 import type { EndSceneData } from './EndScene';
 import { TaskWorld, type ActionResult } from '../systems/TaskStateMachine';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
+import { setTouchKeyboard } from '../ui/TouchControls';
 import { drawButton, framePalette } from '../ui/TitleArt';
 import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
 
@@ -183,6 +184,8 @@ export class OfficeScene extends Phaser.Scene {
     this.subG = this.add.graphics().setDepth(590);
 
     this.input2 = new InputManager(this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => setTouchKeyboard(false));
+    this.events.on(Phaser.Scenes.Events.PAUSE, () => setTouchKeyboard(false));
     // 테마 색 액자(5px) 안쪽에 HUD를 둬서 테두리와 겹치지 않게 한다
     const pal = framePalette(gameState.officeTheme);
     const IN = 5, bottomY = GAME_HEIGHT - IN - 16;
@@ -262,7 +265,7 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   // ---- 일시정지 / 퇴근 ----
-  private openPause(): void { this.paused = true; this.pauseRow = 0; this.confirmResign = false; this.drawPause(); this.pauseScr.image.setVisible(true); }
+  private openPause(): void { setTouchKeyboard(false); this.paused = true; this.pauseRow = 0; this.confirmResign = false; this.drawPause(); this.pauseScr.image.setVisible(true); }
   private closePause(): void { this.paused = false; this.pauseScr.image.setVisible(false); }
   private pauseItems(): string[] { return isDevRun() ? DEV_RUN_PAUSE_ITEMS : devAccess() ? DEV_PAUSE_ITEMS : BASE_PAUSE_ITEMS; }
 
@@ -651,6 +654,7 @@ export class OfficeScene extends Phaser.Scene {
     const tt = ts ? this.world.taskAt(ts) : undefined;
     this.hint.set(tt?.state === 'IN_PROGRESS' && tt.typeKey ? '' : tt?.state === 'IN_PROGRESS' && this.world.stepDef(tt).mode === 'hold' ? 'Space를 꾹 누르세요' : '');
     this.drawKeyPopup(tt?.state === 'IN_PROGRESS' && tt.typeKey ? tt : undefined);
+    setTouchKeyboard(!!tt && tt.state === 'IN_PROGRESS' && !!tt.typeKey); // 모바일: 코딩 중엔 화면 키보드
     this.drawDoorGlow();
     const s = this.world.stats;
     this.hudLeft.set(`${gameState.day}일차 ${RANK_KO[gameState.rank]}  평판 ${Math.round(gameState.reputation)}`);

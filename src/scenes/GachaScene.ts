@@ -10,6 +10,7 @@ import { gachaBlockedReason, gachaPool, pullGacha, type GachaResult } from '../s
 import { equipItem, isEquipped, isOwned, outfitItems, tryOnItem } from '../systems/WardrobeSystem';
 import { GACHA_ROLL_MS, GACHA_SKIP_AFTER_MS, drawGachaPull, drawRevealFx, type GachaTier } from '../ui/GachaAnim';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
+import { setTouchKeys } from '../ui/TouchControls';
 
 const GOLD = '#f6cd8c';
 const LILAC = '#d8bbff';
@@ -52,6 +53,8 @@ export class GachaScene extends Phaser.Scene {
   private get specials(): Item[] { return gachaPool().filter((e) => e.special).map((e) => e.item); }
 
   create(): void {
+    setTouchKeys([{ label: 'E 바로 입기', key: 'E' }, { label: 'H 머리', key: 'H' }]); // 모바일: 키보드 전용 키를 버튼으로
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => setTouchKeys([]));
     this.result = null;
     this.rolling = false;
     this.msg = '';
