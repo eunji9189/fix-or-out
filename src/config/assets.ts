@@ -25,6 +25,9 @@ export const HOWTO_ART = {
   result: { key: 'howto_result', src: howtoResult },
 };
 
+/** 근무 화면 맵·시설 그림을 UI 블루 톤 쪽으로 당기는 정도 (0 = 원본). BootScene이 로드 직후 한 번 적용한다. */
+export const MAP_BLUE_STRENGTH = 0.35;
+
 export type Facing = 'down' | 'left' | 'right' | 'up';
 export const FACINGS: readonly Facing[] = ['down', 'left', 'right', 'up'];
 export const WALK_FRAMES = 3;

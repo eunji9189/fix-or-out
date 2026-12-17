@@ -31,7 +31,7 @@ export class EndScene extends Phaser.Scene {
       void clearCloudSave();
     }
     this.input2 = new InputManager(this);
-    const c = new ScreenCanvas(this, 'scr_end').clear(this.kind === 'ending' ? '#1f3a2a' : '#2a1b1b');
+    const c = new ScreenCanvas(this, 'scr_end').clear(this.kind === 'ending' ? '#1f3a2a' : '#2a1b1b').frame();
     if (this.kind === 'ending') {
       c.textCenter('본부장 엔딩', 40, '#facc15', 14);
       c.textCenter('연구원으로 입사해 본부장 자리까지 올랐습니다.', 74, '#e5e7eb');

@@ -30,6 +30,7 @@ import type { EventDone, EventSceneData } from './EventScene';
 import type { DriveTestData } from './DriveTestScene';
 import { TaskWorld, type ActionResult } from '../systems/TaskStateMachine';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
+import { framePalette } from '../ui/TitleArt';
 import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
 
 const STEP_MS = 100; // 한 칸 이동 시간 (운동 효과가 있으면 5% 빨라진다)
@@ -64,6 +65,7 @@ export class OfficeScene extends Phaser.Scene {
   private bubbles!: TaskBubbles;
   private subG!: Phaser.GameObjects.Graphics; // 부하 사기 막대
   private pauseScr!: ScreenCanvas;
+  private frameScr!: ScreenCanvas;
   private clientSprite!: Phaser.GameObjects.Sprite;
   private clientScr!: ScreenCanvas;
   private keyScr!: ScreenCanvas;
@@ -175,14 +177,18 @@ export class OfficeScene extends Phaser.Scene {
     this.subG = this.add.graphics().setDepth(590);
 
     this.input2 = new InputManager(this);
-    const bottomY = GAME_HEIGHT - 17;
-    this.status = new LabelText(this, 'lbl_status', 270, 2, bottomY);
-    this.res = new LabelText(this, 'lbl_res', 200, GAME_WIDTH - 2, bottomY, '#ffffff', true);
-    this.toast = new LabelText(this, 'lbl_toast', 300, 2, bottomY - 18, '#fde68a');
-    this.hudLeft = new LabelText(this, 'lbl_hudl', 200, 2, 2);
-    this.hud = new LabelText(this, 'lbl_hud', 250, GAME_WIDTH - 2, 2, '#ffffff', true);
-    this.vit = new LabelText(this, 'lbl_vit', 170, GAME_WIDTH - 2, bottomY - 18, '#ffffff', true);
-    this.hint = new LabelText(this, 'lbl_hint', 300, 2, bottomY - 36, '#67e8f9');
+    // 테마 색 액자(5px) 안쪽에 HUD를 둬서 테두리와 겹치지 않게 한다
+    const pal = framePalette(gameState.officeTheme);
+    const IN = 5, bottomY = GAME_HEIGHT - IN - 16;
+    this.status = new LabelText(this, 'lbl_status', 270, IN, bottomY, '#ffffff', false, pal);
+    this.res = new LabelText(this, 'lbl_res', 200, GAME_WIDTH - IN, bottomY, '#ffffff', true, pal);
+    this.toast = new LabelText(this, 'lbl_toast', 300, IN, bottomY - 18, '#fde68a', false, pal);
+    this.hudLeft = new LabelText(this, 'lbl_hudl', 200, IN, IN, '#ffffff', false, pal);
+    this.hud = new LabelText(this, 'lbl_hud', 250, GAME_WIDTH - IN, IN, '#ffffff', true, pal);
+    this.vit = new LabelText(this, 'lbl_vit', 170, GAME_WIDTH - IN, bottomY - 18, '#ffffff', true, pal);
+    this.hint = new LabelText(this, 'lbl_hint', 300, IN, bottomY - 36, '#67e8f9', false, pal);
+    this.frameScr = new ScreenCanvas(this, 'scr_office_frame').frame(pal).refresh();
+    this.frameScr.image.setDepth(1100);
     for (const l of [this.status, this.toast, this.hud, this.hudLeft, this.res, this.vit, this.hint]) l.image.setDepth(1000);
     const onResume = (): void => this.input2.reset(); // 이벤트 화면에서 돌아오면 쌓인 입력을 비운다
     this.events.on(Phaser.Scenes.Events.RESUME, onResume);
@@ -283,7 +289,7 @@ export class OfficeScene extends Phaser.Scene {
     // 항목 수(개발용 항목 포함)에 맞춰 패널 높이와 안내 줄 위치를 정한다
     const items = this.pauseItems();
     const hintY = 116 + items.length * 18 + 4;
-    c.rect(110, 80, 260, hintY + 18 - 80, '#1b2a41').rect(110, 80, 260, 2, '#facc15');
+    c.panel(110, 80, 260, hintY + 18 - 80);
     c.textCenter('일시정지', 92, '#facc15', 14);
     items.forEach((it, i) => {
       const sel = i === this.pauseRow;
@@ -430,7 +436,7 @@ export class OfficeScene extends Phaser.Scene {
     this.keySig = sig;
     const n = t.typeSeq.length, bw = 28, gap = 6, W = n * bw + (n - 1) * gap + 24, x0 = Math.floor((GAME_WIDTH - W) / 2), y0 = 60;
     const c = this.keyScr.clear();
-    c.rect(x0, y0, W, 62, '#0f172a').rect(x0, y0, W, 2, '#67e8f9');
+    c.panel(x0, y0, W, 62);
     c.textCenter('코딩 중! 순서대로 누르세요', y0 + 8, '#67e8f9', 9);
     t.typeSeq.forEach((k, i) => {
       const bx = x0 + 12 + i * (bw + gap), by = y0 + 26;
@@ -444,7 +450,7 @@ export class OfficeScene extends Phaser.Scene {
 
   private drawChoice(): void {
     const c = this.clientScr.clear('rgba(0,0,0,0.6)');
-    c.rect(90, 70, 300, 120, '#1b2a41').rect(90, 70, 300, 2, '#a855f7');
+    c.panel(90, 70, 300, 120);
     c.textCenter('고객: 안녕하세요, 신제품 건으로 찾아왔습니다.', 82, '#e9d5ff', 9);
     c.textCenter('어디서 이야기를 나눌까요?', 96, '#e5e7eb', 9);
     CLIENT_ITEMS.forEach((it, i) => c.textCenter(`${i === this.choiceRow ? '> ' : '   '}${it}`, 120 + i * 18, i === this.choiceRow ? '#ffffff' : '#94a3b8'));

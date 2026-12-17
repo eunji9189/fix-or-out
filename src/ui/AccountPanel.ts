@@ -2,18 +2,18 @@
 import { currentAccount, fetchProfile, saveDisplayName, signIn, signOut, signUp } from '../systems/CloudSystem';
 
 const CSS = `
-#acct{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,8,18,.78);z-index:10;font-family:'Malgun Gothic',system-ui,sans-serif}
-#acct .box{width:min(360px,90vw);background:#1b2a41;border:2px solid #475569;border-radius:6px;padding:18px;color:#e5e7eb;font-size:14px}
-#acct h2{margin:0 0 12px;font-size:16px;color:#facc15}
-#acct label{display:block;margin:8px 0 3px;color:#9ca3af;font-size:12px}
-#acct input{width:100%;box-sizing:border-box;padding:7px 8px;background:#0f172a;border:1px solid #475569;border-radius:3px;color:#fff;font-size:14px}
-#acct input[readonly]{color:#94a3b8}
+#acct{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,10,30,.78);z-index:10;font-family:'Malgun Gothic',system-ui,sans-serif}
+#acct .box{width:min(360px,90vw);background:linear-gradient(#173f8f,#0f2d6b);border:3px solid #4a95f0;border-radius:4px;box-shadow:0 0 0 2px #06102e,inset 0 0 0 2px #c9e8ff,inset 0 0 0 4px #1a3f8c,0 0 0 4px #c9e8ff;padding:20px;color:#e6f3ff;font-size:14px}
+#acct h2{margin:0 0 12px;font-size:16px;color:#ffd84d}
+#acct label{display:block;margin:8px 0 3px;color:#a9c8f0;font-size:12px}
+#acct input{width:100%;box-sizing:border-box;padding:7px 8px;background:#0b1f4d;border:1px solid #4a95f0;border-radius:3px;color:#fff;font-size:14px}
+#acct input[readonly]{color:#a9c8f0}
 #acct .row{display:flex;gap:8px;margin-top:14px}
-#acct button{flex:1;padding:8px;background:#334155;border:1px solid #64748b;border-radius:3px;color:#fff;font-size:14px;cursor:pointer}
-#acct button:hover{background:#475569}
+#acct button{flex:1;padding:8px;background:#2a63c4;border:1px solid #8fd3ff;border-radius:3px;color:#fff;font-size:14px;cursor:pointer}
+#acct button:hover{background:#3d86e8}
 #acct .msg{min-height:18px;margin-top:10px;font-size:12px;color:#f87171}
 #acct .ok{color:#86efac}
-#acct .hint{margin:0 0 4px;font-size:12px;color:#9ca3af;line-height:1.5}
+#acct .hint{margin:0 0 4px;font-size:12px;color:#a9c8f0;line-height:1.5}
 `;
 
 let root: HTMLDivElement | null = null;
