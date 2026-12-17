@@ -9,7 +9,7 @@ export type TaskState = 'SPAWNED' | 'CARRIED' | 'AT_STATION' | 'IN_PROGRESS' | '
  * - hold: Space 홀드 (progress = 누른 초)
  * - instant: 스테이션에 올리는 즉시 완료
  * - auto: 올리면 자동 진행 (게임 분 단위)
- * - start: Space로 시작해야 하고, 시작 후엔 자동 진행 (게임 분 단위)
+ * - start: Space로 시작해야 하고(차량 시험 주행 미니게임), 시작 후엔 자동 진행 (게임 분 단위)
  */
 export type WorkMode = 'mash' | 'hold' | 'instant' | 'auto' | 'start';
 
