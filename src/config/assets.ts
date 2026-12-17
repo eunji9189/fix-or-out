@@ -6,6 +6,20 @@ import { CHAR_H, CHAR_W, ICON_SIZE, TILE_SIZE } from './constants';
 import { OFFICE_CELL_SIZE } from './maps/office';
 import officeBackground from '../assets/office/background.png';
 import officeFacilities from '../assets/office/facilities.png';
+import howtoPrep from '../assets/howto/prep_full.png';
+import howtoOffice from '../assets/howto/office_full.png';
+import howtoCode from '../assets/howto/code_full.png';
+import howtoDoc from '../assets/howto/doc_hold_full.png';
+import howtoResult from '../assets/howto/result_full.png';
+
+/** 게임 방법 화면에 쓰는 실제 게임 화면 캡처 (480x270) */
+export const HOWTO_ART = {
+  prep: { key: 'howto_prep', src: howtoPrep },
+  office: { key: 'howto_office', src: howtoOffice },
+  code: { key: 'howto_code', src: howtoCode },
+  doc: { key: 'howto_doc', src: howtoDoc },
+  result: { key: 'howto_result', src: howtoResult },
+};
 
 export type Facing = 'down' | 'left' | 'right' | 'up';
 export const FACINGS: readonly Facing[] = ['down', 'left', 'right', 'up'];

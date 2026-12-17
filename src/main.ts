@@ -7,6 +7,7 @@ import { EventScene } from './scenes/EventScene';
 import { CreateScene } from './scenes/CreateScene';
 import { EndScene } from './scenes/EndScene';
 import { HireScene } from './scenes/HireScene';
+import { HowToScene } from './scenes/HowToScene';
 import { TitleScene } from './scenes/TitleScene';
 import { WardrobeScene } from './scenes/WardrobeScene';
 import { DayResultScene } from './scenes/DayResultScene';
@@ -29,7 +30,7 @@ function start(): void {
       zoom: computeZoom(window.innerWidth, window.innerHeight),
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, HireScene, WardrobeScene, TitleScene, EndScene, CreateScene],
+    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, HireScene, WardrobeScene, TitleScene, EndScene, CreateScene, HowToScene],
   });
 
   window.addEventListener('resize', () => {

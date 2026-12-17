@@ -51,7 +51,7 @@ export class CreateScene extends Phaser.Scene {
     gameState.gender = this.gender;
     gameState.playerName = name.slice(0, NAME_MAX);
     this.removeField();
-    this.scene.start('Prep');
+    this.scene.start('HowTo'); // 처음 만든 직후에는 게임 방법을 먼저 보여 준다
   }
 
   update(time: number): void {

@@ -38,7 +38,7 @@ const spriteAt = ({ x, y }: Vec): Vec => ({ x: x * CELL + (CELL - CHAR_W) / 2, y
 const CLIENT_ITEMS = ['회의실에서 상담하기', '차고지에서 차량 시연하기', '잠시 후에 하기'] as const;
 const STATION_TILES: Partial<Record<string, StationKind>> = { pc: 'PC', build: 'BUILD', car: 'VEHICLE' };
 const DEV = import.meta.env.DEV;
-const PAUSE_ITEMS = DEV ? ['계속하기', '퇴근하기', '[개발용] 모든 업무 완료하고 퇴근'] : ['계속하기', '퇴근하기'];
+const PAUSE_ITEMS = DEV ? ['계속하기', '게임 방법', '퇴근하기', '[개발용] 모든 업무 완료하고 퇴근'] : ['계속하기', '게임 방법', '퇴근하기'];
 
 /** 근무 화면: 이동(M1) + 업무 루프(M2) + 하루 루프(M3: 상사 AI, 일시정지, 퇴근) + 성장(M5: 체력/커피, 회의/보고 이벤트, 직급별 시설) */
 export class OfficeScene extends Phaser.Scene {
@@ -256,9 +256,17 @@ export class OfficeScene extends Phaser.Scene {
     if (this.input2.consumePause()) { this.closePause(); return; }
     if (this.input2.consumeAction()) {
       if (this.pauseRow === 0) this.closePause();
-      else if (this.pauseRow === 1) { this.closePause(); this.endDay(); }
+      else if (this.pauseRow === 1) this.openHowTo();
+      else if (this.pauseRow === 2) { this.closePause(); this.endDay(); }
       else { this.closePause(); this.devFinishDay(); }
     }
+  }
+
+  /** 게임 방법을 위에 띄운다. 근무 화면은 멈춘 채로 남아 있다가 안내가 끝나면 일시정지 메뉴로 돌아온다. */
+  private openHowTo(): void {
+    this.scene.pause();
+    this.scene.launch('HowTo', { returnTo: 'Office' });
+    this.events.once(Phaser.Scenes.Events.RESUME, () => this.input2.reset());
   }
 
   private drawPause(): void {
