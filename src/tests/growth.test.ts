@@ -145,7 +145,7 @@ describe('진급', () => {
   it('실적 점수는 최근 5일 등급 평균', () => {
     const w = mkWorld();
     const mk = (score: number) => { const t = w.spawnById('feature', 1000); t.state = 'COMPLETED'; t.score = score; return evaluateDay({ day: 1, rank: 'RESEARCHER', world: w, reputation: 50, streakDays: 0 }); };
-    const hist = [mk(80), mk(80)]; // 모두 S (80/60 = 133%)... 같은 월드 누적이라 더 높다
+    const hist = [mk(200), mk(200)]; // 모두 S (200/150 = 133%)
     expect(performanceScore([])).toBe(0);
     expect(performanceScore(hist)).toBe(100);
   });

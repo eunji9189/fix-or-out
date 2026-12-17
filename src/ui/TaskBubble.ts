@@ -5,6 +5,16 @@ import type { DueZone } from '../systems/TaskStateMachine';
 import type { Task } from '../model/Task';
 
 const ZONE_COLOR: Record<DueZone, number> = { green: 0x22c55e, yellow: 0xfacc15, red: 0xef4444 };
+/** 남은 비율에 따라 초록 → 노랑 → 빨강으로 이어서 바뀌는 게이지 색 */
+export function gaugeColor(ratio: number): number {
+  const r = Math.max(0, Math.min(1, ratio));
+  const lerp = (a: number, b: number, t: number): number => {
+    const ch = (c: number, sh: number): number => (c >> sh) & 0xff;
+    const mix = (sh: number): number => Math.round(ch(a, sh) + (ch(b, sh) - ch(a, sh)) * t);
+    return (mix(16) << 16) | (mix(8) << 8) | mix(0);
+  };
+  return r > 0.5 ? lerp(ZONE_COLOR.yellow, ZONE_COLOR.green, (r - 0.5) * 2) : lerp(ZONE_COLOR.red, ZONE_COLOR.yellow, r * 2);
+}
 export const BUBBLE_W = 13;
 export const BUBBLE_H = 12;
 
@@ -38,7 +48,7 @@ export class TaskBubbles {
     // 세로 게이지 (오른쪽 2px, 높이 10)
     g.fillStyle(0x9ca3af, 1).fillRect(x + 10, y + 1, 2, 10);
     const h = Math.max(ratio > 0 ? 1 : 0, Math.round(10 * ratio));
-    g.fillStyle(ZONE_COLOR[zone], 1).fillRect(x + 10, y + 1 + (10 - h), 2, h);
+    g.fillStyle(gaugeColor(ratio), 1).fillRect(x + 10, y + 1 + (10 - h), 2, h);
     const step = task.steps[Math.min(nextStepIndex, task.steps.length - 1)];
     this.icon(x + 1, y + 2, iconIndex(STEP_ICON[step]));
   }

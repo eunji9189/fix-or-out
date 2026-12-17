@@ -1,5 +1,5 @@
 import {
-  GRADE_MIN_RATE, INTERVIEW_TAKEN_COUNT, BOSS_TRUST_LOSS, PROMOTION, RANK_BALANCE, REP_DELTA, type Grade, type Rank,
+  GRADE_MIN_RATE, INTERVIEW_TAKEN_COUNT, BOSS_TRUST_LOSS, PROMOTION, RANK_BALANCE, REP_DELTA, takenPenalty, targetPaceMul, type Grade, type Rank,
 } from '../config/balance';
 import type { TaskWorld } from './TaskStateMachine';
 import type { Settlement } from './ProgressionSystem';
@@ -10,7 +10,7 @@ export interface DailyResult {
   day: number;
   rank: Rank;
   earned: number; // Σ(가치 × 품질 × 정시배수)
-  penalty: number; // 상사가 대신 처리한 업무 가치 합
+  penalty: number; // 상사가 대신 처리한 업무 감점 합
   net: number;
   target: number; // 직급별 일일 기대 점수
   rate: number; // net / target
@@ -47,10 +47,10 @@ export function evaluateDay(a: {
   const taken = world.tasks.filter((t) => t.state === 'TAKEN_OVER');
   const unfinished = world.active;
   const earned = done.reduce((s, t) => s + t.score, 0);
-  const penalty = taken.reduce((s, t) => s + t.value, 0);
+  const penalty = taken.reduce((s, t) => s + takenPenalty(t.value), 0);
   const bonus = a.bonus ?? 0;
   const targetMul = a.targetMul ?? 1;
-  const target = Math.round(bal.dailyTarget * targetMul);
+  const target = Math.round(bal.dailyTarget * targetMul * targetPaceMul(a.day));
   const net = earned + bonus - penalty;
   const rate = net / target;
   const grade = gradeFor(rate);
@@ -64,7 +64,7 @@ export function evaluateDay(a: {
     streakBefore: a.streakDays, streakAfter,
     repNeeded: promo?.rep ?? null, streakNeeded: promo?.days ?? null,
     completed: done.map((t) => ({ label: t.label, amount: t.score })),
-    taken: taken.map((t) => ({ label: t.label, amount: -t.value })),
+    taken: taken.map((t) => ({ label: t.label, amount: -takenPenalty(t.value) })),
     unfinished: unfinished.map((t) => t.label),
     interview: taken.length >= INTERVIEW_TAKEN_COUNT,
     trustDelta: -BOSS_TRUST_LOSS * taken.length,
