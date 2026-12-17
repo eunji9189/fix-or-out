@@ -8,7 +8,8 @@ import type { EventId } from '../config/events';
 import {
   COFFEE_LUNCH_MULT, COFFEE_STAMINA, LUNCH_END_MIN, LUNCH_START_MIN, MEETING_START_MIN, MOVE_BUFF_MUL, DOOR_EVENT_KO, doorEvent,
 } from '../config/growth';
-import { BOSS_HOME, CLIENT_POS, GARAGE_TOP, OFFICE_CELL_SIZE, officeMapForStaff, OFFICE_START } from '../config/maps/office';
+import { artRect, BOSS_SEAT } from '../config/maps/officeArt';
+import { BOSS_HOME, CLIENT_POS, GARAGE_TOP, OFFICE_CELL_SIZE, officeMapForStaff, OFFICE_START, OVERFLOW_DESKS } from '../config/maps/office';
 import { RANK_KO, RESOURCE_KO, TILE_KO } from '../config/text';
 import { GameClock, formatClock } from '../core/GameClock';
 import { gameState, isDevRun } from '../core/GameState';
@@ -32,11 +33,12 @@ import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
 const STEP_MS = 100; // 한 칸 이동 시간 (운동 효과가 있으면 5% 빨라진다)
 const CELL = OFFICE_CELL_SIZE;
 const VEHICLE_PX = VEHICLE_SIZE * CELL;
+const BOSS_SEATED_HEIGHT = 21;
 const spriteAt = ({ x, y }: Vec): Vec => ({ x: x * CELL + (CELL - CHAR_W) / 2, y: (y + 1) * CELL - CHAR_H });
 const CLIENT_ITEMS = ['회의실에서 상담하기', '차고지에서 차량 시연하기', '잠시 후에 하기'] as const;
 const STATION_TILES: Partial<Record<string, StationKind>> = { pc: 'PC', build: 'BUILD', car: 'VEHICLE' };
 const DEV = import.meta.env.DEV;
-const PAUSE_ITEMS = DEV ? ['계속하기', '퇴근하기', '[개발용] 모든 업무 완료하고 퇴근'] : ['계속하기', '퇴근하기'];
+const PAUSE_ITEMS = DEV ? ['계속하기', '게임 방법', '퇴근하기', '[개발용] 모든 업무 완료하고 퇴근'] : ['계속하기', '게임 방법', '퇴근하기'];
 const DEV_RUN_PAUSE_ITEMS = [...PAUSE_ITEMS, '타이틀로 돌아가기'];
 
 /** 근무 화면: 이동(M1) + 업무 루프(M2) + 하루 루프(M3: 상사 AI, 일시정지, 퇴근) + 성장(M5: 체력/커피, 회의/보고 이벤트, 직급별 시설) */
@@ -104,7 +106,6 @@ export class OfficeScene extends Phaser.Scene {
     const stations: Station[] = [];
     let inboxFound = false;
     let deskIdx = 0; // 열린 부하 자리 순서대로 부하가 앉는다
-    let carIdx = 0;
     const deskSubs = gameState.subs;
     for (let y = 0; y < this.map.h; y++) {
       for (let x = 0; x < this.map.w; x++) {
@@ -112,12 +113,10 @@ export class OfficeScene extends Phaser.Scene {
         const original = layout.tiles[y][x];
         const px = x * CELL;
         const py = y * CELL;
-        if (original === 'car') {
-          const frame = OFFICE_ART.cars[carIdx++ % OFFICE_ART.cars.length];
-          this.add.image(px, py, key, t === 'locked' ? OFFICE_ART.lockedCar : frame).setOrigin(0).setScale(OFFICE_ART.facilities.scale);
-        } else if (OFFICE_FACILITY_FRAMES[original]) {
-          const frames = OFFICE_FACILITY_FRAMES[original];
-          this.add.image(px, py, key, (t === 'locked' && frames.locked !== undefined) ? frames.locked : frames.open).setOrigin(0).setScale(OFFICE_ART.facilities.scale);
+        // 가구·차량 그림은 배경에 이미 있다. 잠긴 자리는 가구 모양대로 어둡게 덮고, 보조석은 책상 그림을 얹는다.
+        if (t === 'locked') this.drawLocked(x, y, original === 'car');
+        else if (original === 'sub_desk' && OVERFLOW_DESKS.some((d) => d.x === x && d.y === y)) {
+          this.add.image(px, py, key, OFFICE_FACILITY_FRAMES.sub_desk?.open).setOrigin(0).setScale(OFFICE_ART.facilities.scale);
         }
         const kind = STATION_TILES[t];
         if (kind) stations.push({ id: `${kind}-${x}-${y}`, kind, x, y, taskId: null });
@@ -125,8 +124,10 @@ export class OfficeScene extends Phaser.Scene {
           const u = deskSubs[deskIdx++];
           if (u) {
             stations.push({ id: `DESK-${x}-${y}`, kind: 'DESK', x, y, taskId: null, sub: subInfo(u) });
-            const p = spriteAt({ x, y });
-            this.add.sprite(p.x, p.y, SPRITES.sub.key, charFrame('down', 0)).setOrigin(0).setDepth(y + 0.2);
+            // 그림 속 의자에 앉은 모양으로 그린다 (그림이 없는 보조석은 칸 위에 선다)
+            const art = artRect(x, y);
+            const p = art ? { x: art.x + art.w / 2 - CHAR_W / 2, y: art.y + art.h - 2 - CHAR_H } : spriteAt({ x, y });
+            this.add.sprite(p.x, p.y, SPRITES.sub.key, charFrame('down', 0)).setOrigin(0).setDepth((art ? Math.floor((art.y + art.h) / CELL) : y) + 0.2);
           }
         }
         if (t === 'door') this.doorAnchor = { x, y };
@@ -152,6 +153,7 @@ export class OfficeScene extends Phaser.Scene {
     this.spawner = new TaskSpawner(new RNG(), { ...RANK_BALANCE[gameState.rank], baseDue: RANK_BALANCE[gameState.rank].baseDue * dueBonusFor(gameState) }, this.clock.minutes, gameState.rank);
     this.boss = new BossAI({ ...BOSS_HOME });
     this.bossShown = { ...BOSS_HOME };
+    this.bossWalk = 0;
 
     // 시설 위에 표시하되 1행부터 서 있는 캐릭터 뒤로 보낸다.
     this.doorGlow = this.add.graphics().setDepth(0.5);
@@ -160,10 +162,11 @@ export class OfficeScene extends Phaser.Scene {
     const player = spriteAt(this.pos);
     const boss = spriteAt(BOSS_HOME);
     const client = spriteAt(CLIENT_POS);
-    this.sprite = this.add.sprite(player.x, player.y, playerSheetKey(this, gameState.gender, outfitItems(gameState.equipped)), charFrame('down', 0))
+    this.sprite = this.add.sprite(player.x, player.y, playerSheetKey(this, gameState.gender, gameState.baseHair, outfitItems(gameState.equipped)), charFrame('down', 0))
       .setOrigin(0, 0).setDepth(this.pos.y);
     this.bossSprite = this.add.sprite(boss.x, boss.y, SPRITES.boss.key, charFrame('down', 0))
       .setOrigin(0, 0).setDepth(BOSS_HOME.y);
+    this.syncBoss();
     this.clientSprite = this.add.sprite(client.x, client.y, SPRITES.client.key, charFrame('up', 0))
       .setOrigin(0).setDepth(CLIENT_POS.y).setVisible(false);
     this.bubbles = new TaskBubbles(this);
@@ -259,10 +262,18 @@ export class OfficeScene extends Phaser.Scene {
     if (this.input2.consumePause()) { this.closePause(); return; }
     if (this.input2.consumeAction()) {
       if (this.pauseRow === 0) this.closePause();
-      else if (this.pauseRow === 1) { this.closePause(); this.endDay(); }
-      else if (this.pauseRow === 2) { this.closePause(); this.devFinishDay(); }
+      else if (this.pauseRow === 1) this.openHowTo();
+      else if (this.pauseRow === 2) { this.closePause(); this.endDay(); }
+      else if (this.pauseRow === 3) { this.closePause(); this.devFinishDay(); }
       else this.scene.start('Title');
     }
+  }
+
+  /** 게임 방법을 위에 띄운다. 근무 화면은 멈춘 채로 남아 있다가 안내가 끝나면 일시정지 메뉴로 돌아온다. */
+  private openHowTo(): void {
+    this.scene.pause();
+    this.scene.launch('HowTo', { returnTo: 'Office' });
+    this.events.once(Phaser.Scenes.Events.RESUME, () => this.input2.reset());
   }
 
   private drawPause(): void {
@@ -311,14 +322,33 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private syncBoss(): void {
+    if (this.boss.state === 'AT_DESK') {
+      if (!this.bossSprite.isCropped) {
+        this.tweens.killTweensOf(this.bossSprite);
+        // 책상 상판에 가려지는 몸통 아래쪽은 숨긴다.
+        this.bossSprite
+          .setPosition(BOSS_SEAT.centerX - CHAR_W / 2, BOSS_SEAT.deskTopY - BOSS_SEATED_HEIGHT)
+          .setDepth(BOSS_HOME.y)
+          .setFrame(charFrame('down', 0))
+          .setCrop(0, 0, CHAR_W, BOSS_SEATED_HEIGHT);
+      }
+      return;
+    }
+
+    if (this.bossSprite.isCropped) {
+      const standing = spriteAt(this.bossShown);
+      this.bossSprite.setCrop().setPosition(standing.x, standing.y);
+    }
     const p = this.boss.pos;
     if (p.x !== this.bossShown.x || p.y !== this.bossShown.y) {
       this.bossShown = { ...p };
       this.bossWalk = this.bossWalk === 1 ? 2 : 1;
-      this.bossSprite.setFrame(charFrame(this.boss.facing, this.bossWalk)).setDepth(p.y);
+      const facing = this.boss.facing;
+      this.tweens.killTweensOf(this.bossSprite);
+      this.bossSprite.setFrame(charFrame(facing, this.bossWalk)).setDepth(p.y);
       this.tweens.add({
         targets: this.bossSprite, ...spriteAt(p),
-        duration: BOSS_STEP_MS, onComplete: () => this.bossSprite.setFrame(charFrame(this.boss.facing, 0)),
+        duration: BOSS_STEP_MS, onComplete: () => this.bossSprite.setFrame(charFrame(facing, 0)),
       });
     }
   }
@@ -524,13 +554,27 @@ export class OfficeScene extends Phaser.Scene {
     b.end();
   }
 
+  /** 직급 때문에 아직 못 쓰는 자리: 가구 모양대로 어둡게 덮고 자물쇠를 그린다. */
+  private drawLocked(x: number, y: number, car: boolean): void {
+    const r = artRect(x, y) ?? { x: x * CELL, y: y * CELL, w: car ? VEHICLE_PX : CELL, h: car ? VEHICLE_PX : CELL };
+    const g = this.add.graphics().setDepth(0.4);
+    g.fillStyle(0x0b1220, 0.62).fillRect(Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h));
+    const cx = Math.round(r.x + r.w / 2);
+    const cy = Math.round(r.y + r.h / 2);
+    g.lineStyle(1, 0xfacc15, 1).strokeRect(cx - 2.5, cy - 5.5, 5, 4); // 고리
+    g.fillStyle(0xfacc15, 1).fillRect(cx - 4, cy - 2, 8, 6); // 몸통
+    g.fillStyle(0x0b1220, 1).fillRect(cx - 1, cy, 2, 2); // 열쇠 구멍
+  }
+
   private refreshHud(): void {
     const t = interactTarget(this.map, this.pos, this.facing);
     this.highlight.clear();
     if (t) {
       this.highlight.lineStyle(1, 0xfacc15, 1);
+      const art = artRect(t.x, t.y);
       const size = (t.tile === 'car' ? VEHICLE_PX : CELL) - 1;
       if (t.tile === 'door') this.highlight.strokeRect(t.x * CELL - 1.5, t.y * CELL + 16.5, CELL + 3, 19);
+      else if (art) this.highlight.strokeRect(Math.round(art.x) - 0.5, Math.round(art.y) - 0.5, Math.round(art.w) + 1, Math.round(art.h) + 1);
       else this.highlight.strokeRect(t.x * CELL + 0.5, t.y * CELL + 0.5, size, size);
     }
     this.status.set(`대상: ${this.facingClient() ? '찾아온 고객' : t ? this.targetName(t.tile, t.x, t.y) : '-'}  ESC: 정지`);

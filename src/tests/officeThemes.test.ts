@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { officeMapForStaff } from '../config/maps/office';
+import { CLIENT_POS, OFFICE_START, officeMapForStaff } from '../config/maps/office';
 import { OFFICE_THEMES } from '../config/officeThemes';
 import { newGameState } from '../core/GameState';
-import { parseMap } from '../systems/Grid';
+import { isInteractable, isSolid, parseMap } from '../systems/Grid';
 import { buyAndSelectOfficeTheme } from '../systems/OfficeThemeSystem';
 import { deserialize, serialize } from '../systems/SaveSystem';
 
@@ -44,9 +44,33 @@ describe('사무실 배경 테마', () => {
     for (const staff of [0, 8, 9, 12]) {
       const map = parseMap(officeMapForStaff(staff));
       expect(map.tiles.flat().filter((tile) => tile === 'sub_desk')).toHaveLength(Math.max(8, staff));
-      expect(map.tiles[2][21]).toBe('boss_desk');
-      expect(map.tiles[4][2]).toBe('coffee');
+      expect(map.tiles[3][21]).toBe('boss_desk');
+      expect(map.tiles[7][3]).toBe('coffee');
       expect(map.vehicleAnchors.size).toBe(12);
+    }
+  });
+});
+
+describe('배경 그림에 맞춘 사무실 맵', () => {
+  it('모든 시설이 시작 위치에서 걸어가 마주 볼 수 있는 칸을 가진다', () => {
+    for (const staff of [0, 12]) {
+      const map = parseMap(officeMapForStaff(staff));
+      const seen = new Set<string>([`${OFFICE_START.x},${OFFICE_START.y}`]);
+      const queue = [{ ...OFFICE_START }];
+      while (queue.length) {
+        const { x, y } = queue.pop()!;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const key = `${x + dx},${y + dy}`;
+          if (seen.has(key) || isSolid(map, x + dx, y + dy)) continue;
+          seen.add(key); queue.push({ x: x + dx, y: y + dy });
+        }
+      }
+      map.tiles.forEach((row, y) => row.forEach((tile, x) => {
+        if (!isInteractable(tile) && tile !== 'car') return;
+        const reachable = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`));
+        expect(reachable, `${tile} (${x},${y})`).toBe(true);
+      }));
+      expect(seen.has(`${CLIENT_POS.x},${CLIENT_POS.y}`)).toBe(true);
     }
   });
 });

@@ -1,10 +1,12 @@
 /**
  * 도트 아트 생성기 (M8, 시안 A "파스텔 SD" 확정).
- * 이미지 파일 대신 코드로 픽셀을 찍는다. 캐릭터 16x24 (4방향 x 걷기 3프레임), 타일 16x16.
+ * 이미지 파일 대신 코드로 픽셀을 찍는다. 캐릭터 24x32 (4방향 x 걷기 3프레임, 머리는 HairArt.ts), 타일 16x16.
  * 외곽선은 부위 색을 진하게 한 같은 계열 색으로 자동 생성한다 (검정 외곽선 대신 부드러운 느낌).
  * 시안 원본: tools/art-concepts/
  */
 import type { Facing, TileName } from '../config/assets';
+import { CHAR_H, CHAR_W } from '../config/constants';
+import { BASE_HAIRS, HAIRS, isBaseHair, type HairPal } from './HairArt';
 
 export class Px {
   readonly d: (string | null)[];
@@ -71,192 +73,321 @@ export const PAL = {
   sub: '#cde8a8', subDark: '#98c26c', boss: '#b9774a', bossDark: '#86502b', gold: '#ffd56b',
   door: '#9fd8c9', doorDark: '#5fae9b', garage: '#a9aeb8', garageSpeck: '#979ca7', // 차고지는 더 진한 콘크리트
   plant: '#7cc66d', pot: '#d98b6a', cover: '#b7b3c4', coverDark: '#8f8aa3',
-  eye: '#3b2a33', blush: '#f7a8a8', mouth: '#e0727c', shadow: 'rgba(80,50,60,0.22)',
+  eye: '#3b2a33', blush: '#f7a8a8', mouth: '#e0727c', shadow: 'rgba(35,29,26,0.35)',
 };
 
-// ---------------- 캐릭터 ----------------
-export type HairStyle = 'short' | 'long' | 'side' | 'bowl' | 'bob';
+// ---------------- 캐릭터 (24x32, 회색 도시 사무실 배경 톤) ----------------
+// 머리가 큰 SD 비율: 머리 y1~17, 몸 y18~30. 머리카락 격자는 HairArt.ts.
+// 마지막에 색 보정(grade)으로 채도를 낮추고 명암을 키운 뒤, 거의 검정인 갈색(#231d1a) 쪽 외곽선을 두른다.
+
 export interface CharLook {
-  skin: string; hair: string; hairStyle: HairStyle;
+  skin: string; hairId: string;
   shirt: string; accent: string; pants: string; shoes: string;
   badge?: boolean; collar?: boolean; tie?: boolean; visitor?: boolean; hood?: boolean; check?: boolean;
   glasses?: string; watch?: string;
   lapels?: boolean; crease?: string; shoeTrim?: string; brooch?: string;
+  vest?: string; clipboard?: boolean;
   iris?: string; // 눈동자 색 (없으면 갈색)
 }
 
-export const LOOKS: Record<'playerM' | 'playerF' | 'boss' | 'sub' | 'client' | 'dispatcher', CharLook> = {
-  dispatcher: { iris: '#8a5a2a', skin: '#f5cfae', hair: '#3b2f2a', hairStyle: 'bowl', shirt: '#ffe14d', accent: '#ff9b3d', pants: '#475066', shoes: '#2a2a33', check: false, badge: true }, // 배차 담당: 형광 조끼
-  playerM: { iris: '#4f7fe0', skin: '#ffd9b8', hair: '#4a3530', hairStyle: 'short', shirt: '#6fa8ff', accent: '#2d4fa8', pants: '#3d4a66', shoes: '#2a2a33', badge: true },
-  playerF: { iris: '#a560e0', skin: '#ffdcc2', hair: '#6b3f35', hairStyle: 'long', shirt: '#ff9ec7', accent: '#c2457d', pants: '#4a4466', shoes: '#3a2a35', badge: true },
-  boss: { iris: '#6b5a4a', skin: '#f2c9a5', hair: '#8a8a94', hairStyle: 'side', shirt: '#4b4f66', accent: '#e04848', pants: '#33364a', shoes: '#1f1f26', glasses: '#2a2a33', collar: true, tie: true },
-  sub: { iris: '#3f9a62', skin: '#ffd9b8', hair: '#2f2a2a', hairStyle: 'bowl', shirt: '#7ed492', accent: '#2f8a4a', pants: '#475066', shoes: '#2a2a33', badge: true },
-  client: { iris: '#8a4fc0', skin: '#f5cfae', hair: '#3a2c4a', hairStyle: 'short', shirt: '#a77bdc', accent: '#ffffff', pants: '#3b3350', shoes: '#26202e', visitor: true, collar: true },
+type LookKey = 'playerM' | 'playerF' | 'boss' | 'sub' | 'client' | 'dispatcher';
+export const LOOKS: Record<LookKey, CharLook> = {
+  dispatcher: { iris: '#8a5a2a', skin: '#e8b48f', hairId: 'npc_dispatcher', shirt: '#6f7d99', accent: '#e08a3a', pants: '#475066', shoes: '#2a2a33', vest: '#ffd84d', clipboard: true },
+  playerM: { iris: '#4f6fa0', skin: '#ffdcc2', hairId: BASE_HAIRS.M[0], shirt: '#6f8fb8', accent: '#c8913a', pants: '#3a404a', shoes: '#2a2a33', badge: true },
+  playerF: { iris: '#7a5aa0', skin: '#ffdcc2', hairId: BASE_HAIRS.F[0], shirt: '#d9a0a8', accent: '#c8913a', pants: '#4a4652', shoes: '#3a2a35', badge: true },
+  boss: { iris: '#6b5a4a', skin: '#f5cfae', hairId: 'npc_boss', shirt: '#4b4f66', accent: '#c0392b', pants: '#33364a', shoes: '#1f1f26', glasses: '#3a3440', collar: true, tie: true },
+  sub: { iris: '#3f7a52', skin: '#ffdcc2', hairId: 'npc_sub', shirt: '#7eb48a', accent: '#2f6a4a', pants: '#475066', shoes: '#2a2a33', badge: true },
+  client: { iris: '#7a4fa0', skin: '#f5cfae', hairId: 'npc_client', shirt: '#8f78b8', accent: '#ffffff', pants: '#3b3350', shoes: '#26202e', visitor: true, collar: true, lapels: true, clipboard: true },
 };
 
-const HEAD = { x: 2, y: 1, w: 12, h: 12 }; // 머리가 큰 SD 비율
+/** 플레이어 기본 외형 (고른 기본 머리 반영, 성별에 안 맞는 머리면 성별 기본값) */
+export function playerLook(gender: 'M' | 'F', baseHair?: string): CharLook {
+  const base = gender === 'F' ? LOOKS.playerF : LOOKS.playerM;
+  return isBaseHair(gender, baseHair) ? { ...base, hairId: baseHair } : base;
+}
+
+const OY = 1; // 머리 윗줄 외곽선 자리를 남긴다
+const INK = '#231d1a';
+
+function hslOf(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16), r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function fromHsl(h: number, s: number, l: number): string {
+  h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+export function mixHex(a: string, b: string, t: number): string {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  return '#' + [16, 8, 0].map((sh) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t).toString(16).padStart(2, '0')).join('');
+}
+const gradeCache = new Map<string, string>();
+/** 배경 톤 보정: 채도를 낮추고 어두운 쪽은 더 깊게, 밝은 쪽은 크림색(#e8d7c5) 쪽으로 */
+function grade(c: string): string {
+  let g = gradeCache.get(c);
+  if (!g) {
+    const [h, sat, l] = hslOf(c);
+    const l2 = l < 0.5 ? l * 0.82 : 0.41 + (l - 0.5);
+    const base = fromHsl(h, sat * 0.68, l2);
+    g = l > 0.6 ? mixHex(base, '#e8d7c5', 0.12) : mixHex(base, '#3a404a', 0.06);
+    gradeCache.set(c, g);
+  }
+  return g;
+}
+const inkOutline = (c: string): string => mixHex(shade(c, -0.6), INK, 0.75);
+
+/** 머리색 4단계: 밝기만 올리면 진한 머리 광택이 회색이 되므로 채도와 색상도 같이 돌린다 */
+const toneCache = new Map<string, Record<'d' | 'm' | 'l' | 'h', string>>();
+function tones(base: string): Record<'d' | 'm' | 'l' | 'h', string> {
+  let t = toneCache.get(base);
+  if (!t) {
+    const [h, s, l] = hslOf(base);
+    t = { d: fromHsl(h - 10, s - 0.05, l * 0.64), m: base, l: fromHsl(h + 6, s + 0.08, l + (1 - l) * 0.3), h: fromHsl(h + 12, s + 0.1, l + (1 - l) * 0.62) };
+    toneCache.set(base, t);
+  }
+  return t;
+}
+const FIXED: Record<string, string> = {
+  r: '#ff6f9a', R: '#c23a68', g: '#ffd45c', w: '#fff6fb', y: '#fff19a', e: '#7fe3ff', k: '#2c2433', p: '#ffb3d1', v: '#b48cff',
+};
+function hairColor(ch: string, x: number, y: number, pal: HairPal, skin: string): string | null {
+  if (pal.acc?.[ch]) return pal.acc[ch];
+  const lc = ch.toLowerCase();
+  if (lc === 's') return skin;
+  // 끝 그라데이션: 경계 두 줄은 체크무늬로 섞는다
+  const tipped = !!pal.tip && (y >= pal.tip.from || (y >= pal.tip.from - 2 && (x + y) % 2 === 0));
+  const main = tones(tipped && pal.tip ? pal.tip.base : pal.base);
+  const alt = tones(pal.alt ?? pal.base);
+  switch (lc) {
+    case 'd': case 'm': case 'l': case 'h': return main[lc];
+    case 'c': return alt.d;
+    case 'a': return alt.m;
+    case 'b': return alt.l;
+    case 'q': { // 뽀글 질감: 4x4 동그란 컬이 엇갈려 반복
+      const ox = (x + (Math.floor(y / 4) % 2) * 2) % 4;
+      return main[(['mllm', 'lhmd', 'mmdd', 'dmdm'][y % 4][ox]) as 'd' | 'm' | 'l' | 'h'];
+    }
+  }
+  if (ch === 'W') { // 물결 질감: 세로 가닥이 사인 곡선으로 흔들린다
+    const k = (((x + Math.round(1.4 * Math.sin(y / 2.1 + x * 0.3))) % 4) + 4) % 4;
+    return main[(['l', 'm', 'm', 'd'] as const)[k]];
+  }
+  if (ch === 'R') return FIXED.R;
+  return FIXED[lc] ?? null;
+}
+
+type Keep = (x: number, y: number) => boolean;
+/** 격자를 찍는다. mirror면 좌우 반전, keep이 false인 칸은 건너뛴다. */
+function stamp(px: Px, grid: string[] | undefined, pal: HairPal, skin: string, dy: number, mirror = false, keep?: Keep): void {
+  if (!grid) return;
+  grid.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch === '.' || ch === ' ') continue;
+      const gx = mirror ? CHAR_W - 1 - x : x;
+      if (keep && !keep(gx, y)) continue;
+      const c = hairColor(ch, x, y, pal, skin);
+      if (c) px.set(gx, y + dy, c);
+    }
+  });
+}
+function stampBoth(px: Px, grid: string[] | undefined, pal: HairPal, skin: string, dy: number, mirror: boolean, keep?: Keep): void {
+  stamp(px, grid, pal, skin, dy, mirror, keep);
+  stamp(px, grid, pal, skin, dy, !mirror, keep);
+}
 
 /** 정면 눈 하나 (3x4). 속눈썹 / 하이라이트+동공 / 홍채 / 밝은 홍채. 빛은 왼쪽 위에서 온다. */
 function drawEyeFront(px: Px, x: number, y: number, iris: string): void {
-  const pupil = shade(iris, -0.55);
-  const light = shade(iris, 0.45);
+  const pupil = shade(iris, -0.55), light = shade(iris, 0.5);
   px.rect(x, y, 3, 1, PAL.eye);
   px.set(x, y + 1, '#ffffff').set(x + 1, y + 1, pupil).set(x + 2, y + 1, pupil);
   px.set(x, y + 2, iris).set(x + 1, y + 2, pupil).set(x + 2, y + 2, iris);
   px.rect(x, y + 3, 3, 1, light).set(x + 2, y + 3, '#ffffff');
 }
-const LEG_Y = 18;
+
+// 왼쪽 옆머리는 관자놀이를 덮고 귀 아래로 짧게 내려온다.
+const SIDE_HAIR = [
+  '', '', '', '', '', '', '',
+  '............mmmmmmm',
+  '...........dmmlmmmm',
+  '...........dmmlmmmmd',
+  '...........dmlmmmmmd',
+  '............dmmmmmdd',
+  '............dmmmmdd',
+  '.............dmmdd',
+  '..............ddd',
+  '...............d',
+];
 
 /** 캐릭터 한 프레임. right는 left를 좌우반전한다. frame 0=서 있기, 1/2=걷기 */
 export function drawChar(look: CharLook, facing: Facing, frame: number): Px {
   const flip = facing === 'right';
   const f = flip ? 'left' : facing;
-  const px = new Px(16, 24);
+  const px = new Px(CHAR_W, CHAR_H);
+  const hair = HAIRS[look.hairId] ?? HAIRS[BASE_HAIRS.M[0]];
+  const pal = hair.pal;
   const bob = frame === 0 ? 0 : 1;
-  const top = HEAD.y + bob;
-  const bodyTop = HEAD.y + HEAD.h + bob;
-  const shirtD = shade(look.shirt, -0.18);
-  const skinD = shade(look.skin, -0.12);
-  const legH = 21 - LEG_Y;
-  const shoe = (x: number, y: number, width: number, color = look.shoes): void => {
-    px.rect(x, y, width, 1, color);
+  const o = OY + bob; // 상체(머리+몸통) 기준 y
+  const shirtD = shade(look.shirt, -0.18), skinD = shade(look.skin, -0.12);
+  const iris = look.iris ?? '#7a4a2a';
+  const legTop = 26 + OY; // 다리 시작 (몸통 아래)
+  const shoeY = 29 + OY;
+  const shoe = (x: number, y: number, w: number, color = look.shoes): void => {
+    px.rect(x, y, w, 1, color).set(x + (f === 'left' ? 0 : 1), y, shade(color, 0.3));
     if (look.shoeTrim && f !== 'up') px.set(x + 1, y, look.shoeTrim);
   };
 
-  // 다리와 신발
+  // ---- 뒤 머리 (정면·옆): 몸 뒤로 내려오는 긴 머리 ----
+  const sideKeep: Keep = (x) => x >= 10; // 옆모습: 얼굴 쪽(왼쪽)으로 넘어오는 머리는 버린다
+  if (f === 'down') { stamp(px, hair.back, pal, look.skin, o); stampBoth(px, hair.backSym, pal, look.skin, o, false); }
+  if (f === 'left') { stamp(px, hair.back, pal, look.skin, o, false, sideKeep); stampBoth(px, hair.backSym, pal, look.skin, o, false, sideKeep); }
+
+  // ---- 다리와 신발 ----
+  const legLen = shoeY - legTop;
   if (f === 'down' || f === 'up') {
     const lUp = frame === 1 ? 1 : 0, rUp = frame === 2 ? 1 : 0;
-    px.rect(5, LEG_Y, 3, legH - lUp, look.pants).rect(8, LEG_Y, 3, legH - rUp, look.pants);
-    if (look.crease && f === 'down') {
-      px.rect(6, LEG_Y + 1, 1, legH - lUp - 1, look.crease).rect(9, LEG_Y + 1, 1, legH - rUp - 1, look.crease);
-    }
-    shoe(5, 21 - lUp, 3);
-    shoe(8, 21 - rUp, 3);
+    px.rect(8, legTop, 3, legLen - lUp, look.pants).rect(13, legTop, 3, legLen - rUp, look.pants);
+    if (look.crease && f === 'down') px.rect(9, legTop, 1, legLen - lUp - 1, look.crease).rect(14, legTop, 1, legLen - rUp - 1, look.crease);
+    else if (f === 'down') px.rect(9, legTop, 1, legLen - lUp - 1, shade(look.pants, 0.12)).rect(14, legTop, 1, legLen - rUp - 1, shade(look.pants, 0.12));
+    shoe(7, shoeY - lUp, 4);
+    shoe(13, shoeY - rUp, 4);
   } else if (frame === 0) {
-    px.rect(6, LEG_Y, 4, legH, look.pants);
-    shoe(5, 21, 5);
+    px.rect(10, legTop, 4, legLen, look.pants).rect(11, legTop, 1, legLen - 1, shade(look.pants, 0.12));
+    shoe(9, shoeY, 5);
   } else {
     const s = frame === 1 ? 1 : -1;
-    px.rect(6 - s, LEG_Y, 2, legH, look.pants).rect(8 + s, LEG_Y, 2, legH, shade(look.pants, -0.15));
-    shoe(5 - s, 21, 3);
-    shoe(8 + s, 21, 3, shade(look.shoes, 0.1));
+    px.rect(9 - s, legTop, 3, legLen, look.pants).rect(12 + s, legTop, 3, legLen, shade(look.pants, -0.15));
+    shoe(8 - s, shoeY, 4);
+    shoe(12 + s, shoeY, 4, shade(look.shoes, 0.1));
   }
 
-  // 몸통과 팔
+  // ---- 몸통과 팔 ----
   const front = f === 'down' || f === 'up';
-  const tx = front ? 4 : 5, tw = front ? 8 : 6;
-  px.rrect(tx, bodyTop, tw, LEG_Y - bodyTop + 1, look.shirt, 1);
-  if (look.check) for (let y = bodyTop + 1; y < LEG_Y; y += 2) for (let x = tx + (y % 4 === 0 ? 0 : 1); x < tx + tw; x += 2) px.set(x, y, shirtD);
-  const arm = Math.max(2, LEG_Y - bodyTop - 1); // 팔 길이 (손 제외)
+  const tx = front ? 7 : 8, tw = front ? 10 : 8, ty = 17 + o, th = legTop - ty + 1;
+  px.rrect(tx, ty, tw, th, look.shirt, 1);
+  if (f !== 'up') px.rect(tx + 1, ty + 1, 1, th - 3, shade(look.shirt, 0.2)); // 몸통 하이라이트
+  if (look.check) for (let y = ty + 1; y < legTop; y += 2) for (let x = tx + (y % 4 === 0 ? 0 : 1); x < tx + tw; x += 2) px.set(x, y, shirtD);
+  if (look.vest) {
+    if (f === 'down') px.rect(7, ty + 1, 3, th - 2, look.vest).rect(14, ty + 1, 3, th - 2, look.vest).rect(7, ty + 5, 10, 1, '#f4f7fb');
+    else if (f === 'up') px.rect(7, ty + 1, 10, th - 2, look.vest).rect(7, ty + 5, 10, 1, '#f4f7fb');
+    else px.rect(8, ty + 1, 8, th - 2, look.vest).rect(8, ty + 5, 8, 1, '#f4f7fb');
+  }
   const wrist = (x: number, y: number): void => { if (look.watch) px.set(x, y, look.watch); };
   if (f === 'down') {
-    const swingL = frame === 1 ? 1 : 0, swingR = frame === 2 ? 1 : 0;
-    px.rect(3, bodyTop + 1, 1, arm - swingL, look.shirt).set(3, bodyTop + 1 + arm - swingL, look.skin);
-    px.rect(12, bodyTop + 1, 1, arm - swingR, look.shirt).set(12, bodyTop + 1 + arm - swingR, look.skin);
-    wrist(12, bodyTop + arm - swingR);
-    if (look.hood) px.rect(5, bodyTop, 6, 1, shirtD).set(6, bodyTop + 1, '#ffffff').set(9, bodyTop + 1, '#ffffff');
-    if (look.collar) px.set(7, bodyTop, '#ffffff').set(8, bodyTop, '#ffffff');
-    if (look.tie) px.rect(7, bodyTop + 1, 2, arm, look.accent);
-    if (look.lapels) {
-      px.set(5, bodyTop, look.accent).set(6, bodyTop + 1, look.accent).set(7, bodyTop + 2, look.accent);
-      px.set(10, bodyTop, look.accent).set(9, bodyTop + 1, look.accent).set(8, bodyTop + 2, look.accent);
-      px.set(8, bodyTop + 3, '#ffe5ab');
-    }
+    const sL = frame === 1 ? 1 : 0, sR = frame === 2 ? 1 : 0;
+    px.rect(6, ty + 1, 1, 6 - sL, look.shirt).set(6, ty + 7 - sL, look.skin);
+    px.rect(17, ty + 1, 1, 6 - sR, look.shirt).set(17, ty + 7 - sR, look.skin);
+    wrist(17, ty + 6 - sR);
+    if (look.hood) px.rect(8, ty, 8, 2, shirtD).set(10, ty + 2, '#ffffff').set(13, ty + 2, '#ffffff').rect(9, ty + 5, 6, 2, shirtD);
+    if (look.collar) px.set(9, ty, '#ffffff').set(10, ty, '#ffffff').set(13, ty, '#ffffff').set(14, ty, '#ffffff');
+    if (look.tie) px.rect(11, ty + 1, 2, 5, look.accent).set(11, ty, shade(look.accent, -0.2)).set(12, ty, shade(look.accent, -0.2));
+    if (look.lapels) for (let i = 0; i < 4; i++) px.set(8 + i, ty + i, look.accent).set(15 - i, ty + i, look.accent);
     if (look.badge) {
-      px.set(6, bodyTop, look.accent).set(9, bodyTop, look.accent).set(6, bodyTop + 1, look.accent).set(9, bodyTop + 1, look.accent);
-      px.rect(7, bodyTop + 2, 2, 2, '#ffffff').set(7, bodyTop + 3, look.accent);
+      for (let i = 0; i < 3; i++) px.set(9 + i, ty + i, look.accent).set(14 - i, ty + i, look.accent);
+      px.rect(11, ty + 3, 2, 3, '#ffffff').set(11, ty + 4, look.accent);
     }
-    if (look.visitor) px.rect(9, bodyTop + 2, 2, 2, '#ffe14d');
-    if (look.brooch) px.set(10, bodyTop + 1, '#fff8e6').set(10, bodyTop + 2, look.brooch).set(11, bodyTop + 2, look.brooch);
+    if (look.visitor) px.rect(14, ty + 3, 2, 2, '#ffe14d');
+    if (look.brooch) px.set(15, ty + 2, '#fff8e6').set(15, ty + 3, look.brooch).set(16, ty + 3, look.brooch);
+    if (look.clipboard) px.rect(3, ty + 3, 4, 5, '#c98f5a').rect(4, ty + 4, 2, 3, '#ffffff').set(4, ty + 3, '#8b9bb8');
   } else if (f === 'up') {
-    px.rect(3, bodyTop + 1, 1, arm, look.shirt).rect(12, bodyTop + 1, 1, arm, look.shirt);
-    px.set(3, bodyTop + 1 + arm, look.skin).set(12, bodyTop + 1 + arm, look.skin);
-    wrist(3, bodyTop + arm);
-    if (look.hood) px.rect(5, bodyTop, 6, 2, shirtD);
+    px.rect(6, ty + 1, 1, 6, look.shirt).rect(17, ty + 1, 1, 6, look.shirt);
+    px.set(6, ty + 7, look.skin).set(17, ty + 7, look.skin);
+    wrist(6, ty + 6);
+    if (look.hood) px.rect(8, ty, 8, 3, shirtD);
   } else {
     const sw = frame === 0 ? 0 : frame === 1 ? -1 : 1;
-    px.rect(7 + sw, bodyTop + 1, 2, arm, shirtD).rect(7 + sw, bodyTop + 1 + arm, 2, 1, look.skin);
-    wrist(7 + sw, bodyTop + arm);
-    if (look.hood) px.rect(8, bodyTop, 3, 2, shirtD);
-    else if (look.badge || look.collar) px.set(5, bodyTop, look.collar ? '#ffffff' : look.accent);
+    px.rect(11 + sw, ty + 1, 2, 6, shirtD).rect(11 + sw, ty + 7, 2, 1, look.skin);
+    wrist(11 + sw, ty + 6);
+    if (look.hood) px.rect(12, ty, 4, 3, shirtD);
+    else if (look.badge || look.collar) px.set(8, ty, look.collar ? '#ffffff' : look.accent);
   }
 
-  // 머리
-  const { x: L, w: hw, h: hh } = HEAD;
-  const R = L + hw - 1;
-  const hairHi = shade(look.hair, 0.35);
-  const iris = look.iris ?? '#7a4a2a';
-  const ey = top + 6; // 눈 윗줄(속눈썹)
-  px.rrect(L, top, hw, hh, look.hair, 3); // 둥근 머리
+  // ---- 머리 ----
+  const blush = '#e8a090';
   if (f === 'down') {
-    // 긴 머리/단발은 얼굴 옆으로 내려오는 머리카락
-    if (look.hairStyle === 'long') px.rect(L - 1, top + 8, 2, 7, look.hair).rect(R, top + 8, 2, 7, look.hair);
-    if (look.hairStyle === 'bob') px.rect(L - 1, top + 8, 2, 4, look.hair).rect(R, top + 8, 2, 4, look.hair);
-    px.rect(L + 1, top + 4, hw - 2, 7, look.skin).rect(L + 2, top + hh - 1, hw - 4, 1, look.skin);
-    // 앞머리: 문자열 한 줄 = x L..R (h 머리, s 피부)
-    const bangs: Record<HairStyle, string[]> = {
-      short: ['hhshhhhhhshh', 'hssshhsssssh'],
-      long: ['hhhhhsshhhhh', 'hhshssssshhh'],
-      bob: ['hhhhhhhhhhhh', 'hhshhsshhshh'],
-      bowl: ['hhhhhhhhhhhh', 'hhshhshhshhh'],
-      side: ['hhhhhhhhhshh', 'hhhhhssssssh'],
-    };
-    bangs[look.hairStyle].forEach((row, dy) => {
-      for (let i = 0; i < hw; i++) {
-        const ch = row[i];
-        if (ch === 'h') px.set(L + i, top + 4 + dy, look.hair);
-        else if (ch === 's') px.set(L + i, top + 4 + dy, look.skin);
-      }
-    });
-    if (look.hairStyle === 'long' || look.hairStyle === 'bob') px.rect(L, top + 6, 1, 4, look.hair).rect(R, top + 6, 1, 4, look.hair);
-    px.rect(L + 3, top + 2, 2, 1, hairHi).set(L + 5, top + 1, hairHi).rect(R - 3, top + 2, 1, 1, hairHi); // 머리 광택
-    for (const ex of [L + 2, R - 4]) drawEyeFront(px, ex, ey, iris);
-    px.set(L + 1, ey + 4, PAL.blush).set(R - 1, ey + 4, PAL.blush);
-    px.set(7, ey + 4, PAL.mouth).set(8, ey + 4, PAL.mouth);
-    if (look.glasses) {
-      const g = look.glasses;
-      px.rect(L + 1, ey - 1, hw - 2, 1, g).rect(L + 1, ey, 1, 4, g).rect(R - 1, ey, 1, 4, g);
+    px.rrect(6, 5 + o, 12, 12, look.skin, 3);
+    px.rect(7, 16 + o, 10, 1, shade(look.skin, -0.06));
+    px.set(5, 11 + o, look.skin).set(18, 11 + o, look.skin).set(5, 12 + o, skinD).set(18, 12 + o, skinD);
+    drawEyeFront(px, 8, 10 + o, iris); drawEyeFront(px, 13, 10 + o, iris);
+    px.set(7, 14 + o, blush).set(8, 14 + o, blush).set(15, 14 + o, blush).set(16, 14 + o, blush);
+    px.set(11, 15 + o, PAL.mouth).set(12, 15 + o, PAL.mouth);
+    if (look.glasses) for (const gx of [7, 12]) {
+      px.rect(gx + 1, 9 + o, 3, 1, look.glasses).rect(gx + 1, 14 + o, 3, 1, look.glasses).rect(gx, 10 + o, 1, 4, look.glasses).rect(gx + 4, 10 + o, 1, 4, look.glasses);
     }
+    stamp(px, hair.front, pal, look.skin, o);
+    stampBoth(px, hair.sym, pal, look.skin, o, false);
+    stamp(px, hair.acc, pal, look.skin, o);
   } else if (f === 'left') {
-    // 옆얼굴: 이전 모양 유지 + 턱 뒤쪽을 옆머리 가닥으로 덮어 네모턱을 줄인다
-    const half = Math.floor(hw / 2);
-    const fy = top + 4;
-    px.rect(L + 1, fy + 1, half, hh - 6, look.skin).rect(L + 2, top + hh - 1, half - 1, 1, look.skin);
-    if (look.hairStyle !== 'side' && look.hairStyle !== 'bowl') px.rect(L + 1, fy, 2, 1, look.skin);
-    const ex = L + 2;
-    px.rect(ex, ey, 2, 1, PAL.eye).set(ex, ey + 1, shade(iris, -0.55)).set(ex + 1, ey + 1, '#ffffff');
-    px.set(ex, ey + 2, iris).set(ex + 1, ey + 2, iris).rect(ex, ey + 3, 2, 1, shade(iris, 0.45));
-    px.set(ex + 3, ey + 4, PAL.blush).set(L + 1, ey + 4, PAL.mouth);
-    if (look.glasses) px.rect(ex - 1, ey - 1, 5, 1, look.glasses).rect(ex + 3, ey, 1, 3, look.glasses);
-    px.set(L + half + 1, ey + 1, skinD); // 귀
-    // 옆머리 가닥: 턱 모서리 위로 내려온다
-    px.set(L + half, top + hh - 3, look.hair).rect(L + half, top + hh - 2, 1, 2, look.hair).set(L + half - 1, top + hh - 1, look.hair);
-    if (look.hairStyle === 'long') px.rect(R - 3, top + hh - 1, 3, 4, look.hair);
-    if (look.hairStyle === 'bob') px.rect(R - 3, top + hh - 2, 3, 2, look.hair);
-    px.rect(L + 5, top + 2, 3, 1, hairHi).set(L + 8, top + 1, hairHi);
+    px.rrect(7, 2 + o, 13, 13, pal.base, 4);
+    px.rrect(6, 5 + o, 10, 12, look.skin, 3);
+    px.set(5, 11 + o, look.skin).rect(4, 12 + o, 4, 1, look.skin)
+      .rect(5, 13 + o, 4, 1, look.skin);
+    px.rect(6, 14 + o, 5, 2, look.skin).rect(8, 16 + o, 5, 1, shade(look.skin, -0.06));
+    px.set(7, 14 + o, mixHex(look.skin, '#8b544a', 0.60));
+
+    const ex = 6, ey = 10 + o;
+    px.rect(ex, ey, 2, 1, PAL.eye)
+      .set(ex, ey + 1, shade(iris, -0.45)).set(ex + 1, ey + 1, '#fff6eb')
+      .set(ex, ey + 2, iris).set(ex + 1, ey + 2, shade(iris, 0.4));
+    px.set(9, 13 + o, mixHex(look.skin, '#d78271', 0.32));
+    px.set(11, 12 + o, skinD).set(11, 13 + o, mixHex(look.skin, '#d78271', 0.41));
+
+    if (look.glasses) {
+      px.rect(5, 9 + o, 4, 1, look.glasses)
+        .rect(8, 10 + o, 1, 3, look.glasses).rect(6, 13 + o, 2, 1, look.glasses)
+        .rect(9, 10 + o, 3, 1, look.glasses);
+    }
+    const keepFront: Keep = (x, y) => y <= 9 ? x >= 4 : x >= 12;
+    stamp(px, hair.front, pal, look.skin, o, false, keepFront);
+    stampBoth(px, hair.sym, pal, look.skin, o, false, keepFront);
+    stamp(px, SIDE_HAIR, pal, look.skin, o);
+    stamp(px, hair.acc, pal, look.skin, o, false, (x) => x >= 3);
   } else {
-    if (look.hairStyle === 'long') px.rect(L, top + hh - 1, hw, 4, look.hair).rect(L + 1, top + hh + 3, hw - 2, 1, look.hair);
-    else if (look.hairStyle === 'bob') px.rect(L - 1, top + 8, hw + 2, 4, look.hair);
-    else px.rect(L + 4, top + hh - 1, hw - 8, 1, skinD); // 목덜미
-    px.rect(L + 3, top + 2, 6, 1, hairHi);
+    // 뒷모습: 머리 전체를 머리카락으로 덮고, 정면 격자를 좌우반전해서 얹는다. 긴 머리는 몸 위로 내려온다.
+    const longHair = !!(hair.back || hair.backSym);
+    px.rrect(6, 4 + o, 12, 13, pal.base, 3);
+    if (!longHair) px.rect(9, 15 + o, 6, 2, skinD); // 목덜미
+    px.set(5, 11 + o, look.skin).set(18, 11 + o, look.skin);
+    stamp(px, hair.front, pal, look.skin, o, true, (x, y) => y <= 9 || x < 7 || x > 16);
+    stampBoth(px, hair.sym, pal, look.skin, o, true);
+    stamp(px, hair.back, pal, look.skin, o, true);
+    stampBoth(px, hair.backSym, pal, look.skin, o, true);
+    px.rect(9, 3 + o, 6, 1, tones(pal.base).l); // 뒤통수 광택
+    stamp(px, hair.acc, pal, look.skin, o, true);
   }
 
-  px.outline(softOutline);
+  for (let i = 0; i < px.d.length; i++) { const c = px.d[i]; if (c) px.d[i] = grade(c); }
+  px.outline(inkOutline);
   return flip ? px.mirror() : px;
 }
 
 /** 발밑 그림자 + 캐릭터 */
 export function drawCharFrame(ctx: CanvasRenderingContext2D, look: CharLook, facing: Facing, frame: number, ox: number, oy: number, s = 1): void {
   ctx.fillStyle = PAL.shadow;
-  ctx.fillRect(ox + 3 * s, oy + 22 * s, 10 * s, 2 * s);
+  ctx.fillRect(ox + 7 * s, oy + 30 * s, 10 * s, 2 * s);
+  ctx.fillRect(ox + 6 * s, oy + 31 * s, 12 * s, s);
   drawChar(look, facing, frame).draw(ctx, ox, oy, s);
 }
 
 // ---------------- 코스튬 ----------------
 /** 아이템 id별 외형 변화. 없는 id는 슬롯 기본 규칙(아이템 색)으로 칠한다. */
 const OUTFIT_LOOKS: Record<string, Partial<CharLook>> = {
-  hair_twoblock: { hair: '#2b2530', hairStyle: 'short' },
-  hair_bob: { hair: '#7a3b22', hairStyle: 'bob' },
+  hair_twoblock: { hairId: 'hair_twoblock' },
+  hair_bob: { hairId: 'hair_bob' },
+  hair_rose: { hairId: 'hair_rose' },
+  hair_idol: { hairId: 'hair_idol' },
+  hair_cotton: { hairId: 'hair_cotton' },
+  hair_regent: { hairId: 'hair_regent' },
+  hair_wolf: { hairId: 'hair_wolf' },
+  hair_drill: { hairId: 'hair_drill' },
+  hair_galaxy: { hairId: 'hair_galaxy' },
+  hair_royal: { hairId: 'hair_royal' },
   top_check: { shirt: '#f08080', check: true, badge: true, accent: '#a33a3a' },
   top_hoodie: { shirt: '#9aa3b2', hood: true, badge: false, collar: false, tie: false },
   top_blazer: { shirt: '#3d5a9e', collar: true, tie: true, accent: '#ffd56b', badge: false },
@@ -267,7 +398,6 @@ const OUTFIT_LOOKS: Record<string, Partial<CharLook>> = {
   acc_glasses: { glasses: '#4fb6ec' },
   acc_watch: { watch: '#38d8f0' },
   set_suit: { shirt: '#2a2f45', pants: '#2a2f45', collar: true, tie: true, accent: '#c0392b', badge: false },
-  hair_rose: { hair: '#99516b', hairStyle: 'bob' },
   top_tweed: { shirt: '#ad8dc9', check: true, collar: true, lapels: true, accent: '#f2dafa', badge: false },
   top_velvet: { shirt: '#41456f', collar: true, lapels: true, accent: '#777ba8', badge: false },
   bottom_pleats: { pants: '#d8b18b', crease: '#f1d3ab' },
@@ -284,8 +414,7 @@ export function lookWithOutfit(base: CharLook, items: readonly OutfitItem[]): Ch
     if (o) { look = { ...look, ...o }; continue; }
     const c = toHex(it.color);
     for (const s of it.slots) {
-      if (s === 'hair') look.hair = c;
-      else if (s === 'top') look.shirt = c;
+      if (s === 'top') look.shirt = c;
       else if (s === 'bottom') look.pants = c;
       else if (s === 'shoes') look.shoes = c;
       else if (s === 'acc') look.glasses = c;

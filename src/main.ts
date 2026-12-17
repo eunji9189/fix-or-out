@@ -8,6 +8,7 @@ import { CreateScene } from './scenes/CreateScene';
 import { EndScene } from './scenes/EndScene';
 import { DevMenuScene } from './scenes/DevMenuScene';
 import { HireScene } from './scenes/HireScene';
+import { HowToScene } from './scenes/HowToScene';
 import { TitleScene } from './scenes/TitleScene';
 import { OfficeThemeScene } from './scenes/OfficeThemeScene';
 import { StoreScene } from './scenes/StoreScene';
@@ -32,7 +33,7 @@ function start(): void {
       zoom: computeZoom(window.innerWidth, window.innerHeight),
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, HireScene, StoreScene, WardrobeScene, OfficeThemeScene, TitleScene, EndScene, CreateScene,
+    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, HireScene, StoreScene, WardrobeScene, OfficeThemeScene, TitleScene, EndScene, CreateScene, HowToScene,
       ...(import.meta.env.DEV ? [DevMenuScene] : [])],
   });
 

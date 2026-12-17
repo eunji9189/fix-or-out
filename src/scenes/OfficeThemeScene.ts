@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { OFFICE_ART, OFFICE_FACILITY_FRAMES } from '../config/assets';
+import { OFFICE_ART } from '../config/assets';
 import { GAME_WIDTH } from '../config/constants';
-import { OFFICE_CELL_SIZE, OFFICE_MAP } from '../config/maps/office';
+import { OFFICE_MAP } from '../config/maps/office';
 import { OFFICE_THEMES, type OfficeThemeId } from '../config/officeThemes';
 import { gameState, isDevRun } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
@@ -98,21 +98,11 @@ export class OfficeThemeScene extends Phaser.Scene {
   private drawPreview(id: OfficeThemeId): void {
     const x = 192, y = 40, width = 280;
     const tile = width / previewMap.w;
-    const facilities = OFFICE_ART.facilities;
-    const source = this.textures.get(facilities.key).getSourceImage() as HTMLImageElement;
     const background = this.textures.get(OFFICE_ART.backgrounds[id].key).getSourceImage() as HTMLImageElement;
     this.screen.paint((ctx) => {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(background, x, y, width, Math.round(tile * previewMap.h));
-      let car = 0;
-      previewMap.tiles.forEach((row, ty) => row.forEach((kind, tx) => {
-        const index = kind === 'car' ? OFFICE_ART.cars[car++] : OFFICE_FACILITY_FRAMES[kind]?.open;
-        if (index === undefined) return;
-        const size = facilities.size * facilities.scale * tile / OFFICE_CELL_SIZE;
-        ctx.drawImage(source, index * facilities.size, 0, facilities.size, facilities.size,
-          x + Math.round(tx * tile), y + Math.round(ty * tile), Math.round(size), Math.round(size));
-      }));
       ctx.restore();
     });
   }

@@ -4,7 +4,7 @@ import {
   charFrame, type SpriteAsset,
 } from '../config/assets';
 import { CHAR_H, CHAR_W, ICON_SIZE, TILE_SIZE } from '../config/constants';
-import { LOOKS, drawCharFrame, lookWithOutfit, shade, tilePx, toHex, type CharLook, type OutfitItem } from './PixelArt';
+import { LOOKS, drawCharFrame, lookWithOutfit, playerLook, shade, tilePx, toHex, type CharLook, type OutfitItem } from './PixelArt';
 import { drawLabel, labelWidth } from './Font';
 
 /** 업무 단계 아이콘 한 글자 (문서/코딩/학습/검증/커밋/교육/화상/빌드/시험/로깅) */
@@ -59,12 +59,15 @@ export function dispatcherSheetKey(scene: Phaser.Scene): string {
   return key;
 }
 
-/** 코스튬을 입은 플레이어 시트 키. 착용 조합마다 한 번만 그리고, 아무것도 안 입었으면 기본 시트를 쓴다. */
-export function playerSheetKey(scene: Phaser.Scene, gender: 'M' | 'F', items: readonly OutfitItem[]): string {
+/** 기본 머리 + 코스튬을 반영한 플레이어 시트 키. 조합마다 한 번만 그리고, 기본 그대로면 기본 시트를 쓴다. */
+export function playerSheetKey(scene: Phaser.Scene, gender: 'M' | 'F', baseHair: string, items: readonly OutfitItem[]): string {
   const base = gender === 'F' ? SPRITES.playerF : SPRITES.playerM;
-  if (items.length === 0 || base.src) return base.key;
-  const key = `${base.key}__${items.map((i) => i.id).sort().join('+')}`;
-  drawCharacterSheet(scene, key, lookWithOutfit(gender === 'F' ? LOOKS.playerF : LOOKS.playerM, items));
+  if (base.src) return base.key;
+  const look = playerLook(gender, baseHair);
+  const defaultHair = look.hairId === (gender === 'F' ? LOOKS.playerF : LOOKS.playerM).hairId;
+  if (items.length === 0 && defaultHair) return base.key;
+  const key = `${base.key}__${look.hairId}__${items.map((i) => i.id).sort().join('+')}`;
+  drawCharacterSheet(scene, key, lookWithOutfit(look, items));
   return key;
 }
 

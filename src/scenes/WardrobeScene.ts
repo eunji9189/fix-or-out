@@ -4,7 +4,7 @@ import { EFFECT_CAP, EFFECT_KO, ITEMS, MINUTE_EFFECTS, SLOT_KO, SLOTS, type Effe
 import { RANK_KO } from '../config/text';
 import { gameState, type GameState } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
-import { drawCharFrame, LOOKS, lookWithOutfit } from '../core/PixelArt';
+import { drawCharFrame, lookWithOutfit, playerLook } from '../core/PixelArt';
 import { money } from '../core/format';
 import { buyBlockedReason, buyItem, equipEffects, isEquipped, isOwned, isUnlocked, itemsForSlot, outfitItems, toggleEquip, tryOnItem } from '../systems/WardrobeSystem';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
@@ -212,16 +212,16 @@ export class WardrobeScene extends Phaser.Scene {
   private drawFittingRoom(): void {
     const c = this.scr;
     const s = gameState;
-    const base = s.gender === 'F' ? LOOKS.playerF : LOOKS.playerM;
+    const base = playerLook(s.gender, s.baseHair);
     c.rect(274, 58, 194, 120, '#20273b');
     c.rect(280, 64, 88, 96, '#293249');
     c.rect(374, 64, 88, 96, '#352d4a');
     c.textCenter('현재 착용', 69, MUTED, 9, 324);
     c.textCenter('미리 입어보기', 69, LILAC, 9, 418);
     c.paint((ctx) => {
-      const scale = 3;
-      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(s.equipped)), 'down', 0, 324 - CHAR_W * scale / 2, 83, scale);
-      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(this.fitting ?? s.equipped)), 'down', 0, 418 - CHAR_W * scale / 2, 83, scale);
+      const scale = 2; // 24x32 -> 48x64
+      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(s.equipped)), 'down', 0, 324 - CHAR_W * scale / 2, 84, scale);
+      drawCharFrame(ctx, lookWithOutfit(base, outfitItems(this.fitting ?? s.equipped)), 'down', 0, 418 - CHAR_W * scale / 2, 84, scale);
     });
     c.textCenter(this.fitting ? '피팅 중  /  R 초기화' : '상품 선택 후 V', 165, LILAC, 9, 371);
   }
