@@ -8,7 +8,7 @@ import type { Facing } from '../config/assets';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { LOOKS, mixHex } from '../core/PixelArt';
 import {
-  drawActor, drawCloud, drawDoor, drawFloor, drawTitleText, fillR, glint, headTop, lerp, puff, seg, sign, smooth, speech, stars, sweat, walkFrame,
+  confetti, drawActor, drawCloud, drawDoor, drawFloor, drawTitleText, fillR, glint, headTop, lerp, puff, seg, sign, smooth, speech, stars, sweat, walkFrame,
   type Cast, type Ctx,
 } from './TitleArt';
 
@@ -18,13 +18,13 @@ const GROUND_F = 220; // 앞줄 발 위치
 const GROUND_B = 210; // 뒷줄 발 위치
 const PI = Math.PI;
 
-/** 퇴사 / 클리어 장면이 끝나고 기록 패널이 올라오기 시작하는 시각(ms) */
+/** 권고사직 / 퇴사 / 클리어 장면이 끝나고 기록 패널이 올라오기 시작하는 시각(ms) */
+export const OUT_PANEL_MS = 7600;
 export const RESIGN_PANEL_MS = 7000;
 export const CLEAR_PANEL_MS = 5600;
 const PANEL_RISE_MS = 700;
 
 const easeOut = (p: number): number => 1 - (1 - p) * (1 - p) * (1 - p);
-const easeInOut = (p: number): number => (p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p));
 const bounceOut = (p: number): number => {
   if (p < 1 / 2.75) return 7.5625 * p * p;
   if (p < 2 / 2.75) { const q = p - 1.5 / 2.75; return 7.5625 * q * q + 0.75; }
@@ -85,8 +85,8 @@ function drawCarrier(c: Ctx, look: Cast['hero'], p: { x: number; face: Facing; f
 // ---------------------------------------------------------------- 퇴사
 /**
  * 퇴사 장면 타임라인
- *   0~0.6s 페이드인 / 0.9~2.5s 동료들에게 인사(꾸벅) / 3.0~5.3s 상자를 들고 출구로 걸어감
- *   5.3~6.0s 돌아서서 손 흔들기 / 6.0~7.0s 문 안으로 사라짐 / 이후 어두워지며 제목 + 기록 패널
+ *   0~0.6s 페이드인 / 0.9~2.5s 동료들에게 꾸벅 인사 / 2.5~3.3s 폴짝폴짝 인사
+ *   3.5~5.0s 신나서 출구로 달려감 / 5.0~5.9s 출구 앞 만세 점프 + 색종이 / 5.9~6.8s 문 안으로 사라짐 / 이후 제목 + 기록 패널
  */
 export function drawResignScene(c: Ctx, t: number, cast: Cast): void {
     // ---- 노을 하늘과 해 ----
@@ -104,17 +104,17 @@ export function drawResignScene(c: Ctx, t: number, cast: Cast): void {
   // ---- 출구 ----
   const DOOR_X = 24, DOOR_CX = DOOR_X + 32;
   drawDoor(c, DOOR_X, GROUND_B);
-  const glow = 0.12 + 0.8 * seg(t, 5900, 6700) * (1 - seg(t, 6900, 7800));
+  const glow = 0.12 + 0.8 * seg(t, 5600, 6500) * (1 - seg(t, 6800, 7600));
   c.fillStyle = `rgba(255,244,190,${glow.toFixed(3)})`; c.fillRect(DOOR_X + 12, GROUND_B - 58, 40, 58);
   sign(c, DOOR_CX, 112, '출구', 'blue', t);
 
   // ---- 배웅하는 사람들 (오른쪽) ----
-  const hop = (phase: number, amp: number): number => (t > 3000 && t < 5600 ? Math.abs(Math.sin(t / 170 + phase)) * amp : 0);
+  const hop = (phase: number, amp: number): number => (t > 3300 && t < 5900 ? Math.abs(Math.sin(t / 170 + phase)) * amp : 0);
   const clientX = 296, subX = 352, bossX = 414;
   drawActor(c, cast.client, { x: clientX, ground: GROUND_B, scale: 2, facing: 'down', frame: 0, lift: hop(0, 4) });
   drawActor(c, cast.sub, { x: subX, ground: GROUND_B, scale: 2, facing: 'down', frame: 0, lift: hop(1.7, 6) });
-  drawActor(c, cast.boss, { x: bossX, ground: GROUND_F, scale: 3, facing: 'left', frame: 0, lift: t > 3000 && t < 5600 ? Math.floor(t / 300) % 2 : 0 });
-  if (t > 2500) { // 부하가 눈물을 글썽인다
+  drawActor(c, cast.boss, { x: bossX, ground: GROUND_F, scale: 3, facing: 'left', frame: 0, lift: t > 3300 && t < 5900 ? Math.floor(t / 300) % 2 : 0 });
+  if (t > 2500 && t < 4500) { // 부하가 눈물을 글썽인다
     sweat(c, subX - 7, headTop(GROUND_B, 2) + 12, t); sweat(c, subX + 8, headTop(GROUND_B, 2) + 12, t + 400);
   }
 
@@ -123,19 +123,22 @@ export function drawResignScene(c: Ctx, t: number, cast: Cast): void {
   if (t < 900) { /* 정면으로 서 있다 */ }
   else if (t < 1500) face = 'right';
   else if (t < 2500) { face = 'right'; rot = Math.sin(seg(t, 1500, 2500) * PI) * 0.4; }
-  else if (t < 3000) face = 'right';
-  else if (t < 5300) { const p = seg(t, 3000, 5300); hx = lerp(250, 62, easeInOut(p)); face = 'left'; frame = walkFrame(t, 170); lift = Math.abs(Math.sin(t / 170 * PI)) * 1.5; }
-  else if (t < 6000) { hx = 62; face = 'down'; lift = Math.abs(Math.sin(seg(t, 5300, 6000) * PI * 2)) * 9; }
-  else if (t < 7000) { const p = seg(t, 6000, 7000); hx = 62; face = 'up'; frame = walkFrame(t, 190); ground = GROUND_F - p * 9; alpha = 1 - p; }
+  else if (t < 3300) { face = 'right'; lift = Math.abs(Math.sin(seg(t, 2500, 3300) * PI * 2)) * 10; } // 폴짝폴짝 인사
+  else if (t < 3500) face = 'left'; // 출구 쪽으로 홱 돌아선다
+  else if (t < 5000) { const p = seg(t, 3500, 5000); hx = lerp(250, 62, p * Math.sqrt(p)); face = 'left'; frame = walkFrame(t, 85); lift = Math.abs(Math.sin(t / 95)) * 8; rot = -0.14; } // 신나서 달린다
+  else if (t < 5900) { hx = 62; face = 'down'; lift = Math.abs(Math.sin(seg(t, 5000, 5900) * PI * 2)) * 22; } // 출구 앞에서 만세 점프
+  else if (t < 6800) { const p = seg(t, 5900, 6800); hx = 62; face = 'up'; frame = walkFrame(t, 110); lift = Math.abs(Math.sin(t / 110)) * 4; ground = GROUND_F - p * 9; alpha = 1 - p; }
   else alpha = 0;
   if (alpha > 0) { c.globalAlpha = alpha; drawCarrier(c, cast.hero, { x: hx, face, frame, lift, rot, ground }); c.globalAlpha = 1; }
 
   // ---- 말풍선 ----
   const bossTop = headTop(GROUND_F, 3) - 6;
   if (t >= 1000 && t < 2900) speech(c, bossX - 26, bossTop, '그동안 수고했네', '#1a3f8c');
-  if (t >= 2700 && t < 4600) speech(c, subX - 14, headTop(GROUND_B, 2) - 6, '잘 가요!', '#c2185b');
-  if (t >= 5300 && t < 6200) speech(c, hx + 6, headTop(GROUND_F, 3, lift) - 6, '안녕!', '#c2185b');
-  if (t >= 2000 && t < 2900) { puff(c, hx - 40, GROUND_F - 100 - (t - 2000) / 40, 3, '#ffffff'); }
+  if (t >= 3300 && t < 5000) speech(c, subX - 14, headTop(GROUND_B, 2) - 6, '잘 가요!', '#c2185b');
+  if (t >= 2500 && t < 3500) speech(c, hx + 8, headTop(GROUND_F, 3, lift) - 6, '안녕히 계세요!', '#c2185b');
+  if (t >= 5000 && t < 5900) speech(c, hx + 6, headTop(GROUND_F, 3, lift) - 6, '야호!', '#e0475c');
+  if (t >= 3500 && t < 5000) for (let i = 0; i < 3; i++) puff(c, hx + 26 + ((t / 30 + i * 11) % 24), GROUND_F - 4 - ((t / 50 + i * 5) % 8), 2 + (i % 2), '#e8dcd0'); // 먼지
+  if (t >= 5000 && t < 6500) confetti(c, 62, GROUND_F - 70, t - 5000);
 
   // ---- 떠도는 꽃잎 ----
   drifters(c, t, ['#ffd0dc', '#ffffff', '#ffb3c6'], 20, 0.032);
@@ -147,6 +150,75 @@ export function drawResignScene(c: Ctx, t: number, cast: Cast): void {
     const p = seg(t, 6700, 7500);
     drawTitleText(c, '퇴사', W / 2, Math.round(lerp(-70, 12, bounceOut(p))), 3, ['#ffd0d6', '#ff4f6a'], p >= 1 ? t : 0);
     if (p >= 1) for (let i = 0; i < 4; i++) glint(c, [150, 322, 206, 276][i], [26, 34, 56, 18][i], Math.floor(t / 200 + i * 2) % 4 === 0 ? 3 : 1, '#ffe6ec');
+  }
+}
+
+// ---------------------------------------------------------------- 권고사직
+/**
+ * 권고사직 장면 타임라인 (비 오는 흐린 저녁)
+ *   0~0.6s 페이드인 / 1.0~2.6s 상사가 통보 / 2.8~3.8s 터덜터덜 걷기 / 3.8~4.6s 멈춰서 뒤돌아봄
+ *   4.6~6.3s 다시 터덜터덜 / 6.3~7.1s 문 밖으로 사라짐 / 이후 어두워지며 제목 + 기록 패널
+ */
+export function drawOutScene(c: Ctx, t: number, cast: Cast): void {
+  bandedSky(c, [[0, '#262b3b'], [0.55, '#4d546b'], [1, '#8a8fa0']], FLOOR_Y);
+  c.globalAlpha = 0.55;
+  drawCloud(c, (20 + t * 0.01) % (W + 160) - 80, 40, 1);
+  drawCloud(c, (250 + t * 0.007) % (W + 160) - 80, 70, 1);
+  drawCloud(c, (400 + t * 0.012) % (W + 160) - 80, 30, 1);
+  c.globalAlpha = 1;
+  c.fillStyle = 'rgba(30,36,60,0.35)'; c.fillRect(0, 0, W, FLOOR_Y); // 구름까지 어둡게
+  drawFloor(c);
+  c.fillStyle = 'rgba(20,26,48,0.5)'; c.fillRect(0, FLOOR_Y - 5, W, H - FLOOR_Y + 5);
+
+  const DOOR_X = 24, DOOR_CX = DOOR_X + 32;
+  drawDoor(c, DOOR_X, GROUND_B);
+  const glow = 0.06 + 0.45 * seg(t, 6200, 7000) * (1 - seg(t, 7000, 7800));
+  c.fillStyle = `rgba(255,236,190,${glow.toFixed(3)})`; c.fillRect(DOOR_X + 12, GROUND_B - 58, 40, 58);
+  sign(c, DOOR_CX, 112, '출구', 'red', t);
+
+  // ---- 남은 사람들 (오른쪽): 가만히 서 있다 ----
+  const clientX = 296, subX = 352, bossX = 414;
+  drawActor(c, cast.client, { x: clientX, ground: GROUND_B, scale: 2, facing: 'down', frame: 0 });
+  drawActor(c, cast.sub, { x: subX, ground: GROUND_B, scale: 2, facing: 'down', frame: 0, lift: t > 3600 ? Math.floor(t / 600) % 2 : 0 }); // 훌쩍훌쩍
+  drawActor(c, cast.boss, { x: bossX, ground: GROUND_F, scale: 3, facing: 'left', frame: 0 });
+  if (t > 2400) { sweat(c, subX - 7, headTop(GROUND_B, 2) + 12, t); sweat(c, subX + 8, headTop(GROUND_B, 2) + 12, t + 400); }
+
+  // ---- 주인공: 터덜터덜 ----
+  let hx = 256, face: Facing = 'down', frame = 0, lift = 0, rot = 0, alpha = 1, ground = GROUND_F;
+  const shuffle = (from: number, to: number, a: number, b: number): void => { // 느리게 질질 끌며 걷는다 (고개를 떨군 듯 앞으로 기울인다)
+    const p = seg(t, a, b);
+    hx = lerp(from, to, p); face = 'left'; frame = walkFrame(t, 420); lift = Math.abs(Math.sin(t / 420 * PI)) * 1; rot = -0.07;
+  };
+  if (t < 1000) rot = 0.05;
+  else if (t < 2800) { face = 'right'; rot = 0.05; }
+  else if (t < 3800) shuffle(256, 170, 2800, 3800);
+  else if (t < 4600) { hx = 170; face = t > 4000 && t < 4400 ? 'right' : 'left'; rot = -0.04; } // 한 번 뒤돌아본다
+  else if (t < 6300) shuffle(170, 62, 4600, 6300);
+  else if (t < 7100) { const p = seg(t, 6300, 7100); hx = 62; face = 'up'; frame = walkFrame(t, 420); ground = GROUND_F - p * 9; alpha = 1 - p; rot = 0; }
+  else alpha = 0;
+  if (alpha > 0) { c.globalAlpha = alpha; drawCarrier(c, cast.hero, { x: hx, face, frame, lift, rot, ground }); c.globalAlpha = 1; }
+  if (t > 3800 && t < 6300 && alpha > 0) sweat(c, hx + (face === 'right' ? -22 : 22), headTop(GROUND_F, 3) + 10, t); // 식은땀
+
+  // ---- 말풍선 ----
+  if (t >= 1000 && t < 2800) speech(c, bossX - 26, headTop(GROUND_F, 3) - 6, '이만 짐 정리하게', '#7a1d2e');
+  if (t >= 2800 && t < 4000) speech(c, subX - 14, headTop(GROUND_B, 2) - 6, '선배님...', '#4a5578');
+  if (t >= 4000 && t < 4700) speech(c, hx, headTop(GROUND_F, 3) - 6, '...', '#4a5578');
+
+  // ---- 비 ----
+  c.fillStyle = 'rgba(190,210,255,0.55)';
+  for (let i = 0; i < 70; i++) {
+    const sp = 0.32 + (i % 5) * 0.04;
+    const y = ((i * 53) % (H + 20) + t * sp) % (H + 20) - 10;
+    const x = ((i * 97) % (W + 40) - y * 0.25 + W + 40) % (W + 40) - 10;
+    c.fillRect(Math.round(x), Math.round(y), 1, 5 + (i % 3));
+  }
+
+  // ---- 페이드인 / 어두워지며 제목 ----
+  if (t < 600) { c.fillStyle = `rgba(0,0,0,${(1 - t / 600).toFixed(3)})`; c.fillRect(0, 0, W, H); }
+  if (t > 6900) {
+    c.fillStyle = `rgba(8,6,20,${(0.66 * seg(t, 6900, 7500)).toFixed(3)})`; c.fillRect(0, 0, W, H);
+    const p = seg(t, 6800, 7500);
+    drawTitleText(c, '권고사직', W / 2, Math.round(lerp(-70, 12, bounceOut(p))), 3, ['#ffb4b4', '#d93a3a']);
   }
 }
 
