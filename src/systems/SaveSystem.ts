@@ -2,6 +2,8 @@
 import { OUT_DAYS, RANKS, WARN_DAYS, rankIndex, type Rank } from '../config/balance';
 import { newGameState, type GameState } from '../core/GameState';
 
+import { restoreOfficeThemes } from './OfficeThemeSystem';
+
 export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 export const SAVE_KEY = 'fixout.save';
 export const HALL_KEY = 'fixout.hall';
@@ -18,7 +20,9 @@ export function deserialize(raw: string | null): GameState | null {
   try {
     const d = JSON.parse(raw) as { v?: number; state?: Partial<GameState> };
     if (d.v !== SAVE_VERSION || !d.state || typeof d.state.day !== 'number' || !RANKS.includes(d.state.rank as Rank)) return null;
-    return { ...newGameState(), ...d.state } as GameState;
+    const state = { ...newGameState(), ...d.state };
+    restoreOfficeThemes(state);
+    return state;
   } catch { return null; }
 }
 

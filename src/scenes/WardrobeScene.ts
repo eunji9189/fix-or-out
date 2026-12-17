@@ -64,7 +64,7 @@ export class WardrobeScene extends Phaser.Scene {
       return;
     }
     if (this.input2.consumePause()) {
-      this.scene.start('Prep');
+      this.scene.start('Store');
       return;
     }
 
@@ -139,7 +139,7 @@ export class WardrobeScene extends Phaser.Scene {
   private draw(): void {
     const s = gameState;
     const c = this.scr.clear('#171c2d');
-    c.text('옷가게', 12, 8, GOLD, 14);
+    c.text('Store / 코스튬', 12, 8, GOLD, 14);
     c.textRight(`내 돈 ${money(s.money)}`, GAME_WIDTH - 12, 10, '#a6e7c1');
 
     DEPARTMENTS.forEach(({ label }, i) => {
@@ -163,7 +163,7 @@ export class WardrobeScene extends Phaser.Scene {
 
     if (this.msg) c.text(this.msg, 12, 238, GOLD, 9);
     c.rect(12, 251, 456, 1, '#343d56');
-    c.text('좌우 파츠   상하 상품   V 입어보기   R 초기화   Space 구매/착용/벗기   Esc 나가기', 12, 256, '#c3cce0', 9);
+    c.text('좌우 파츠   상하 상품   V 입어보기   R 초기화   Space 구매/착용/벗기   Esc Store', 12, 256, '#c3cce0', 9);
     if (this.pendingPurchase) this.drawPurchase(this.pendingPurchase);
     c.refresh();
   }

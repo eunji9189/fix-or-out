@@ -4,8 +4,12 @@
  */
 import { CHAR_H, CHAR_W, ICON_SIZE, TILE_SIZE } from './constants';
 import { OFFICE_CELL_SIZE } from './maps/office';
-import officeBackground from '../assets/office/background.png';
-import officeFacilities from '../assets/office/facilities.png';
+import officeDefault from '../assets/office/theme-default.png';
+import officeSunset from '../assets/office/theme-sunset.png';
+import officeMagic from '../assets/office/theme-magic.png';
+import officeChristmas from '../assets/office/theme-christmas.png';
+import officeFacilities from '../assets/office/theme-facilities.png';
+import type { OfficeThemeId } from './officeThemes';
 
 export type Facing = 'down' | 'left' | 'right' | 'up';
 export const FACINGS: readonly Facing[] = ['down', 'left', 'right', 'up'];
@@ -36,8 +40,13 @@ export const TILESETS: Record<'office' | 'garage' | 'meeting', TilesetAsset> = {
 
 /** 근무 화면 배경과 시설 스프라이트 시트. 시설은 칸의 왼쪽 위를 기준으로 그린다. */
 export const OFFICE_ART = {
-  background: { key: 'office_background', src: officeBackground },
-  facilities: { key: 'office_facilities', src: officeFacilities, size: 2 * OFFICE_CELL_SIZE },
+  backgrounds: {
+    default: { key: 'office_default', src: officeDefault },
+    sunset: { key: 'office_sunset', src: officeSunset },
+    magic: { key: 'office_magic', src: officeMagic },
+    christmas: { key: 'office_christmas', src: officeChristmas },
+  } satisfies Record<OfficeThemeId, { key: string; src: string }>,
+  facilities: { key: 'office_facilities', src: officeFacilities, size: 4 * OFFICE_CELL_SIZE, scale: 0.5 },
   cars: [9, 10, 11],
   lockedCar: 12,
 };
@@ -86,7 +95,7 @@ export const iconIndex = (n: IconName): number => ICON_NAMES.indexOf(n);
 /** 로드할 외부 이미지(src가 있는 것)가 없으면 전부 플레이스홀더. */
 export const allAssetKeys = (): string[] => [
   ...Object.values(TILESETS).map((t) => t.key),
-  OFFICE_ART.background.key, OFFICE_ART.facilities.key,
+  ...Object.values(OFFICE_ART.backgrounds).map((art) => art.key), OFFICE_ART.facilities.key,
   ...Object.values(SPRITES).map((s) => s.key),
   ICONS.key,
 ];
