@@ -5,6 +5,7 @@ import { newGameState, type GameState } from '../core/GameState';
 export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 export const SAVE_KEY = 'fixout.save';
 export const HALL_KEY = 'fixout.hall';
+export const SAVE_AT_KEY = 'fixout.save.at';
 export const SAVE_VERSION = 1;
 export const HALL_MAX = 10;
 
@@ -22,10 +23,13 @@ export function deserialize(raw: string | null): GameState | null {
   } catch { return null; }
 }
 
-export function saveGame(s: GameState, store: KV | null = defaultStore()): void { store?.setItem(SAVE_KEY, serialize(s)); }
+export function saveGame(s: GameState, store: KV | null = defaultStore()): void { saveGameRaw(s, Date.now(), store); }
+/** 저장 시각(ms)을 함께 남긴다. 클라우드 세이브와 새로움을 비교하는 데 쓴다. */
+export function saveGameRaw(s: GameState, at: number, store: KV | null = defaultStore()): void { store?.setItem(SAVE_KEY, serialize(s)); store?.setItem(SAVE_AT_KEY, String(at)); }
+export function loadSavedAt(store: KV | null = defaultStore()): number { return Number(store?.getItem(SAVE_AT_KEY) ?? 0) || 0; }
 export function loadGame(store: KV | null = defaultStore()): GameState | null { return deserialize(store?.getItem(SAVE_KEY) ?? null); }
 export const hasSave = (store: KV | null = defaultStore()): boolean => loadGame(store) !== null;
-export function clearSave(store: KV | null = defaultStore()): void { store?.removeItem(SAVE_KEY); }
+export function clearSave(store: KV | null = defaultStore()): void { store?.removeItem(SAVE_KEY); store?.removeItem(SAVE_AT_KEY); }
 
 // ---- 권고사직 ----
 export const isOut = (s: GameState): boolean => s.lowRepDays >= OUT_DAYS;
