@@ -12,6 +12,7 @@ import { artRect, BOSS_SEAT } from '../config/maps/officeArt';
 import { BOSS_HOME, CLIENT_POS, GARAGE_TOP, OFFICE_CELL_SIZE, officeMapForStaff, OFFICE_START, OVERFLOW_DESKS } from '../config/maps/office';
 import { RANK_KO, RESOURCE_KO, TILE_KO } from '../config/text';
 import { GameClock, formatClock } from '../core/GameClock';
+import { devAccess } from '../core/DevAccess';
 import { gameState, isDevRun } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { LabelText } from '../core/LabelText';
@@ -26,6 +27,7 @@ import { equipEffects, outfitItems } from '../systems/WardrobeSystem';
 import { TaskSpawner } from '../systems/TaskSpawner';
 import { lateMinute } from '../systems/EventSystem';
 import type { EventDone, EventSceneData } from './EventScene';
+import type { DriveTestData } from './DriveTestScene';
 import { TaskWorld, type ActionResult } from '../systems/TaskStateMachine';
 import { ScreenCanvas } from '../ui/ScreenCanvas';
 import { BUBBLE_W, TaskBubbles } from '../ui/TaskBubble';
@@ -37,9 +39,9 @@ const BOSS_SEATED_HEIGHT = 21;
 const spriteAt = ({ x, y }: Vec): Vec => ({ x: x * CELL + (CELL - CHAR_W) / 2, y: (y + 1) * CELL - CHAR_H });
 const CLIENT_ITEMS = ['회의실에서 상담하기', '차고지에서 차량 시연하기', '잠시 후에 하기'] as const;
 const STATION_TILES: Partial<Record<string, StationKind>> = { pc: 'PC', build: 'BUILD', car: 'VEHICLE' };
-const DEV = import.meta.env.DEV;
-const PAUSE_ITEMS = DEV ? ['계속하기', '게임 방법', '퇴근하기', '[개발용] 모든 업무 완료하고 퇴근'] : ['계속하기', '게임 방법', '퇴근하기'];
-const DEV_RUN_PAUSE_ITEMS = [...PAUSE_ITEMS, '타이틀로 돌아가기'];
+const BASE_PAUSE_ITEMS = ['계속하기', '게임 방법', '퇴근하기'];
+const DEV_PAUSE_ITEMS = [...BASE_PAUSE_ITEMS, '[개발용] 모든 업무 완료하고 퇴근'];
+const DEV_RUN_PAUSE_ITEMS = [...DEV_PAUSE_ITEMS, '타이틀로 돌아가기'];
 
 /** 근무 화면: 이동(M1) + 업무 루프(M2) + 하루 루프(M3: 상사 AI, 일시정지, 퇴근) + 성장(M5: 체력/커피, 회의/보고 이벤트, 직급별 시설) */
 export class OfficeScene extends Phaser.Scene {
@@ -249,7 +251,7 @@ export class OfficeScene extends Phaser.Scene {
   // ---- 일시정지 / 퇴근 ----
   private openPause(): void { this.paused = true; this.pauseRow = 0; this.drawPause(); this.pauseScr.image.setVisible(true); }
   private closePause(): void { this.paused = false; this.pauseScr.image.setVisible(false); }
-  private pauseItems(): string[] { return isDevRun() ? DEV_RUN_PAUSE_ITEMS : PAUSE_ITEMS; }
+  private pauseItems(): string[] { return isDevRun() ? DEV_RUN_PAUSE_ITEMS : devAccess() ? DEV_PAUSE_ITEMS : BASE_PAUSE_ITEMS; }
 
   private updatePause(time: number): void {
     const dir = this.input2.pollMove(time);
@@ -525,6 +527,21 @@ export class OfficeScene extends Phaser.Scene {
     };
     const m = MSG[r.code];
     if (m) this.showToast(m, time);
+    // 시험 차량에서 차량 시험을 직접 시작하면 주행 테스트 미니게임
+    if (r.code === 'STARTED' && r.task && r.task.steps[r.task.stepIndex] === 'VEHICLE_TEST') this.launchDriveTest(r.task);
+  }
+
+  private launchDriveTest(task: Task): void {
+    this.input2.reset();
+    const data: DriveTestData = {
+      onDone: (res) => {
+        const skip = res.skipped ? 0 : this.world.applyDriveTest(task, res.ratio);
+        this.pendingToast = res.skipped ? '주행 테스트를 건너뛰었습니다' : `주행 테스트 ${res.goalMet ? '목표 달성' : `회피 ${res.passed}/충돌 ${res.hits}`}${skip > 0 ? `: 시험 시간 ${Math.round(skip)}분 단축` : ''}`;
+      },
+    };
+    this.scene.pause();
+    this.scene.launch('DriveTest', data);
+    this.events.once(Phaser.Scenes.Events.RESUME, () => this.input2.reset());
   }
 
   private showToast(text: string, time: number, ms = 1500): void { this.toast.set(text); this.toastUntil = time + ms; }

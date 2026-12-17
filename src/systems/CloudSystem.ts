@@ -2,6 +2,7 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { rankIndex, type Rank } from '../config/balance';
 import type { GameState } from '../core/GameState';
+import { isDevAccount, setDevAccount } from '../core/DevAccess';
 import { RANKS } from '../config/balance';
 import { clearSave, deserialize, serialize, loadSavedAt, saveGameRaw, type HallRecord } from './SaveSystem';
 
@@ -31,9 +32,9 @@ export async function initCloud(): Promise<void> {
   const c = sb();
   if (!c) return;
   const { data } = await c.auth.getSession();
-  account = toAccount(data.session);
+  account = toAccount(data.session); setDevAccount(account?.email ?? null);
   c.auth.onAuthStateChange((_e, session) => {
-    account = toAccount(session);
+    account = toAccount(session); setDevAccount(account?.email ?? null);
     listeners.forEach((fn) => fn(account));
   });
   listeners.forEach((fn) => fn(account));
@@ -118,7 +119,7 @@ export async function pullSaveIfNewer(): Promise<boolean> {
 /** 로그인한 사용자의 회차 기록을 올린다. 로그아웃 상태면 올리지 않는다. */
 export async function submitRecord(r: HallRecord): Promise<void> {
   const c = sb();
-  if (!c || !account) return;
+  if (!c || !account || isDevAccount()) return; // 개발용 계정은 올리지 않는다
   try {
     await c.from('hall_of_fame').insert({
       user_id: account.id, name: (r.name || '무명').slice(0, 20), rank: r.rank, rank_idx: rankIndex(r.rank),

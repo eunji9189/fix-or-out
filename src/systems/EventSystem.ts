@@ -44,11 +44,11 @@ export const commBonus = (s: GameState): number => Math.floor(skillLevel(s.skill
 
 // ---- 차량 시연 주행 (고객사 회의 차고지 버전) ----
 export const DRIVE_LANES = 3;
-export const DRIVE_TOTAL = 10; // 장애물 수
+export const DRIVE_TOTAL = 5; // 장애물 수
 export const DRIVE_SPEED = 0.45; // 화면 높이 대비 초당 이동량
 export const DRIVE_SPAWN_MS = 1000;
 export const DRIVE_CAR_Y = 0.82; // 차량의 세로 위치 (0 위, 1 아래)
-export const DRIVE_BONUS_RATIO = 0.8; // 이 비율 이상 피하면 질의 답변 보너스 +1
+export const DRIVE_BONUS_RATIO = 0.8; // 목표 달성도(score)가 이 비율 이상이면 질의 답변 보너스 +1
 
 /** 3차선 장애물 피하기. 좌/우로 차선을 바꿔 장애물을 피한다. 시간은 외부에서 dt로 흘려 준다. */
 export class DriveGame {
@@ -59,7 +59,16 @@ export class DriveGame {
   spawned = 0;
   private acc = DRIVE_SPAWN_MS; // 시작하자마자 첫 장애물이 나온다
 
-  constructor(private rng: RNG, readonly total = DRIVE_TOTAL) {}
+  /** 이번 주행의 목표: 장애물 total개 중 goalAvoid개는 피하고 나머지(1~3개)는 일부러 부딪힌다 (충돌 시험) */
+  readonly goalAvoid: number;
+
+  constructor(private rng: RNG, readonly total = DRIVE_TOTAL) {
+    this.goalAvoid = total - (1 + Math.floor(rng.next() * Math.min(3, total - 1)));
+  }
+  get goalHits(): number { return this.total - this.goalAvoid; }
+  get goalMet(): boolean { return this.passed === this.goalAvoid && this.hits === this.goalHits; }
+  /** 목표 달성도 0~1: 피한 수가 목표에서 벗어난 만큼 깎인다 (정확히 맞추면 1) */
+  get score(): number { return Math.max(0, 1 - Math.abs(this.passed - this.goalAvoid) / this.total); }
 
   get done(): boolean { return this.spawned >= this.total && this.obstacles.length === 0; }
   get ratio(): number { return this.passed / this.total; }

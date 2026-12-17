@@ -4,6 +4,7 @@ import { computeZoom } from './core/scale';
 import { AfterWorkScene } from './scenes/AfterWorkScene';
 import { BootScene } from './scenes/BootScene';
 import { EventScene } from './scenes/EventScene';
+import { DriveTestScene } from './scenes/DriveTestScene';
 import { CreateScene } from './scenes/CreateScene';
 import { EndScene } from './scenes/EndScene';
 import { DevMenuScene } from './scenes/DevMenuScene';
@@ -33,8 +34,8 @@ function start(): void {
       zoom: computeZoom(window.innerWidth, window.innerHeight),
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, HireScene, StoreScene, WardrobeScene, OfficeThemeScene, TitleScene, EndScene, CreateScene, HowToScene,
-      ...(import.meta.env.DEV ? [DevMenuScene] : [])],
+    scene: [BootScene, PlaceholderDemoScene, PrepScene, OfficeScene, DayResultScene, AfterWorkScene, EventScene, DriveTestScene, HireScene, StoreScene, WardrobeScene, OfficeThemeScene, TitleScene, EndScene, CreateScene, HowToScene,
+      DevMenuScene],
   });
 
   window.addEventListener('resize', () => {

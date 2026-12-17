@@ -14,7 +14,9 @@ export interface ActionResult { code: ActionCode; task?: Task; need?: ResourceKe
 export interface WorldEvent { type: 'STEP_DONE' | 'ESCALATED' | 'TAKEN_OVER' | 'DISPATCHED'; task: Task }
 export type DueZone = 'green' | 'yellow' | 'red';
 
-const ACTIVE = new Set(['SPAWNED', 'CARRIED', 'AT_STATION', 'IN_PROGRESS', 'STEP_DONE']);
+/** 주행 테스트 미니게임을 전부 피했을 때 줄어드는 시험 시간 비율 */
+export const DRIVE_TEST_MAX_SKIP = 0.6;
+const ACTIVE =new Set(['SPAWNED', 'CARRIED', 'AT_STATION', 'IN_PROGRESS', 'STEP_DONE']);
 
 /** 업무(Task) 상태 머신 + 스테이션 점유를 관리한다 (PLAN 8.2). 화면/입력과 무관한 순수 로직. */
 export class TaskWorld {
@@ -286,6 +288,14 @@ export class TaskWorld {
     if (need) this.resources[need] -= 1;
     t.stepIndex += 1; t.state = 'IN_PROGRESS'; t.progress = 0; t.stepDoneAt = null;
     return true;
+  }
+
+  /** 차량 시험 미니게임 보상: 피한 비율(0~1)만큼 시험 시간을 최대 DRIVE_TEST_MAX_SKIP까지 줄인다 */
+  applyDriveTest(t: Task, ratio: number): number {
+    if (t.state !== 'IN_PROGRESS' || t.steps[t.stepIndex] !== 'VEHICLE_TEST') return 0;
+    const skip = this.stepDef(t).amount * DRIVE_TEST_MAX_SKIP * Math.max(0, Math.min(1, ratio));
+    t.progress += skip;
+    return skip;
   }
 
   private startWork(t: Task): ActionResult {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { RANK_KO } from '../config/text';
+import { isDevAccount } from '../core/DevAccess';
 import { gameState, isDevRun } from '../core/GameState';
 import { InputManager } from '../core/InputManager';
 import { clearCloudSave, currentAccount, submitRecord } from '../systems/CloudSystem';
@@ -21,9 +22,11 @@ export class EndScene extends Phaser.Scene {
     const s = gameState;
     const dev = isDevRun();
     if (!dev) {
-      const rec = recordOf(s, this.kind === 'ending');
-      addRecord(rec);
-      void submitRecord(rec);
+      if (!isDevAccount()) { // 개발용 계정의 기록은 명예의 전당에 올리지 않는다
+        const rec = recordOf(s, this.kind === 'ending');
+        addRecord(rec);
+        void submitRecord(rec);
+      }
       clearSave();
       void clearCloudSave();
     }
