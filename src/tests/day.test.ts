@@ -20,16 +20,16 @@ const INBOX = { x: 2, y: 2 };
 
 describe('Pathfinding', () => {
   it('최단 경로를 찾고 시작 칸은 제외한다', () => {
-    const p = findPath(map, { x: 1, y: 1 }, [{ x: 4, y: 1 }], undefined)!;
+    const p = findPath(map, { x: 10, y: 1 }, [{ x: 13, y: 1 }], undefined)!;
     expect(p.length).toBe(3);
-    expect(p[p.length - 1]).toEqual({ x: 4, y: 1 });
+    expect(p[p.length - 1]).toEqual({ x: 13, y: 1 });
   });
   it('시설을 돌아가고, 막히면 null', () => {
-    const p = findPath(map, { x: 8, y: 3 }, [{ x: 8, y: 1 }])!; // PC(8,2)를 우회
+    const p = findPath(map, { x: 12, y: 3 }, [{ x: 12, y: 1 }])!; // PC(12,2)를 우회
     expect(p.length).toBeGreaterThan(2);
     expect(p.every((c) => map.tiles[c.y][c.x] === 'floor')).toBe(true);
-    expect(findPath(map, { x: 1, y: 1 }, [{ x: 2, y: 2 }])).toBeNull(); // 목표가 시설 칸
-    expect(findPath(map, { x: 1, y: 1 }, [{ x: 4, y: 1 }], () => true)).toBeNull();
+    expect(findPath(map, { x: 10, y: 1 }, [{ x: 11, y: 2 }])).toBeNull(); // 목표가 시설 칸
+    expect(findPath(map, { x: 10, y: 1 }, [{ x: 13, y: 1 }], () => true)).toBeNull();
   });
   it('이미 목표에 있으면 빈 경로', () => { expect(findPath(map, { x: 1, y: 1 }, [{ x: 1, y: 1 }])).toEqual([]); });
   it('blocked 칸은 지나가지 않는다 (플레이어/NPC)', () => {
@@ -102,7 +102,7 @@ describe('BossAI', () => {
   });
   it('플레이어가 들고 있는 업무는 플레이어 옆까지 쫓아온다', () => {
     const w = mkWorld(); const t = w.spawnById('doc', 10); w.pressInbox(); w.tick(540 + 11);
-    const player = { x: 20, y: 5 };
+    const player = { x: 22, y: 7 };
     const boss = new BossAI(BOSS_HOME, 100, 300);
     const ev = run(boss, w, 8000, player, (x) => (x.state === 'CARRIED' ? player : null));
     expect(ev.some((e) => e.type === 'TOOK')).toBe(true); expect(t.state).toBe('TAKEN_OVER');

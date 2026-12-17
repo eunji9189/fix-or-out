@@ -9,24 +9,25 @@ export const OFFICE_CELL_SIZE = 20;
 export const GARAGE_TOP = 8;
 export const OFFICE_MAP: readonly string[] = [
   "############D###########",
-  "#......................#",
-  "#.II.PP.PP.PP..BB.B..S.#",
-  "#......................#",
-  "##C#.....UU....UU....#.#",
-  "#....................###",
-  "###.##......UU..UU...#.#",
-  "#......................#",
+  "##########....##########",
+  "##II.PP#PP#PP..BB#B#..##",
+  "#....................S##",
+  "######....#U#U#.#U#U####",
+  "######....#####.########",
+  "######....#####.######.#",
+  "###C##....#U#U#.#U#U#..#",
   "#gggggggggggggggggggggg#",
   "###g#ggVgggVgggVgggg####",
-  "###ggggggggggggggggg##g#",
-  "#gggggggggggggggggggggg#",
+  "###ggggggggggggggggg####",
+  "###ggggggggggggggggg####",
   "########################",
 ];
-export const OFFICE_START = { x: 9, y: 6 };
-export const BOSS_HOME = { x: 21, y: 1 }; // 상사 책상(S) 바로 윗 칸
+export const OFFICE_START = { x: 8, y: 6 };
+export const BOSS_HOME = { x: 21, y: 2 }; // 상사 책상(S) 뒤 의자
 export const CLIENT_POS = { x: 12, y: 1 };
 
-const OVERFLOW_DESKS = [{ x: 18, y: 6 }, { x: 19, y: 6 }, { x: 20, y: 6 }, { x: 22, y: 6 }] as const;
+/** 8석 밖의 보조석은 배경에 가구가 없어서 책상 그림을 직접 얹는다. */
+export const OVERFLOW_DESKS = [{ x: 6, y: 4 }, { x: 8, y: 4 }, { x: 6, y: 7 }, { x: 8, y: 7 }] as const;
 
 export function officeMapForStaff(staffCount: number): readonly string[] {
   const overflow = OVERFLOW_DESKS.slice(0, Math.max(0, staffCount - 8));
