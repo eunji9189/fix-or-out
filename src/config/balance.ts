@@ -12,15 +12,22 @@ export interface RankBalance {
 }
 
 export const RANK_BALANCE: Record<Rank, RankBalance> = {
-  RESEARCHER: { maxConcurrent: 3, spawnInterval: 60, baseDue: 180, dailyTarget: 60, repDecay: 0 },
-  SENIOR: { maxConcurrent: 4, spawnInterval: 50, baseDue: 160, dailyTarget: 100, repDecay: 0 },
-  PRINCIPAL: { maxConcurrent: 5, spawnInterval: 45, baseDue: 150, dailyTarget: 150, repDecay: 0.5 },
-  PART_LEAD: { maxConcurrent: 5, spawnInterval: 40, baseDue: 140, dailyTarget: 220, repDecay: 1 },
-  TEAM_LEAD: { maxConcurrent: 6, spawnInterval: 35, baseDue: 130, dailyTarget: 300, repDecay: 1 },
-  DIRECTOR: { maxConcurrent: 6, spawnInterval: 30, baseDue: 120, dailyTarget: 400, repDecay: 1.5 },
-  LAB_HEAD: { maxConcurrent: 7, spawnInterval: 30, baseDue: 110, dailyTarget: 520, repDecay: 2 },
-  DIVISION_HEAD: { maxConcurrent: 7, spawnInterval: 25, baseDue: 100, dailyTarget: 650, repDecay: 2 },
+  RESEARCHER: { maxConcurrent: 3, spawnInterval: 60, baseDue: 180, dailyTarget: 150, repDecay: 0 },
+  SENIOR: { maxConcurrent: 4, spawnInterval: 56, baseDue: 180, dailyTarget: 172, repDecay: 0 },
+  PRINCIPAL: { maxConcurrent: 5, spawnInterval: 52, baseDue: 180, dailyTarget: 200, repDecay: 0.5 },
+  PART_LEAD: { maxConcurrent: 5, spawnInterval: 49, baseDue: 175, dailyTarget: 210, repDecay: 1 },
+  TEAM_LEAD: { maxConcurrent: 6, spawnInterval: 46, baseDue: 175, dailyTarget: 215, repDecay: 1 },
+  DIRECTOR: { maxConcurrent: 6, spawnInterval: 44, baseDue: 170, dailyTarget: 220, repDecay: 1.5 },
+  LAB_HEAD: { maxConcurrent: 7, spawnInterval: 42, baseDue: 170, dailyTarget: 225, repDecay: 2 },
+  DIVISION_HEAD: { maxConcurrent: 7, spawnInterval: 40, baseDue: 165, dailyTarget: 230, repDecay: 2 },
 };
+
+/**
+ * 연차가 쌓일수록 같은 직급 안에서도 업무가 조금씩 빨리 들어온다 (연차당 -2%, 최대 -15%).
+ * 들어오는 양이 늘어난 만큼 기대 점수도 같이 오른다 (targetPaceMul).
+ */
+export const spawnPace = (day: number): number => Math.max(0.85, 1 - 0.02 * (yearOf(day) - 1));
+export const targetPaceMul = (day: number): number => 2 - spawnPace(day);
 
 /** 인박스(업무 지시함)에 쌓이는 최대 카드 수 */
 export const INBOX_CAPACITY = 4;
@@ -60,6 +67,9 @@ export const UNUSED_RESOURCES: readonly (keyof Resources)[] = [];
 
 /** 상사가 업무를 가져갔을 때 신뢰도 감소, 하루 N건 이상이면 면담 */
 export const BOSS_TRUST_LOSS = 5;
+/** 상사가 가져간 업무의 고과 감점 = 업무 가치 × 이 비율 (못 번 점수는 이미 빠져 있으므로 이중 감점을 줄인다) */
+export const TAKEN_PENALTY_RATE = 0.5;
+export const takenPenalty = (value: number): number => Math.round(value * TAKEN_PENALTY_RATE);
 export const INTERVIEW_TAKEN_COUNT = 3;
 
 /** 일일 고과 등급 (PLAN 10.1) */

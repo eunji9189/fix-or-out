@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { OFFICE_ART, OFFICE_FACILITY_FRAMES, SPRITES, charFrame, type Facing } from '../config/assets';
-import { RANK_BALANCE, STATION_COUNTS, rankIndex } from '../config/balance';
+import { RANK_BALANCE, STATION_COUNTS, rankIndex, takenPenalty, targetPaceMul } from '../config/balance';
 import { dispatcherSheetKey, playerSheetKey } from '../core/PlaceholderGenerator';
 import { DISPATCHER_POS, SUB_TYPE_KO } from '../config/subordinates';
 import { CHAR_H, CHAR_W, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
@@ -224,7 +224,7 @@ export class OfficeScene extends Phaser.Scene {
       map: this.map, world: this.world, playerPos: this.pos, locate: (t) => this.locate(t),
     })) {
       if (e.type === 'COMING') this.showToast(`상사가 '${e.task.label}' 업무를 가지러 옵니다!`, time, 2500);
-      else if (e.type === 'TOOK') this.showToast(`상사가 '${e.task.label}' 업무를 가져갔습니다 (-${e.task.value})`, time, 2500);
+      else if (e.type === 'TOOK') this.showToast(`상사가 '${e.task.label}' 업무를 가져갔습니다 (-${takenPenalty(e.task.value)})`, time, 2500);
       else this.showToast(`'${e.task.label}' 업무를 지켜냈습니다`, time, 2000);
     }
     this.syncBoss();
@@ -294,7 +294,7 @@ export class OfficeScene extends Phaser.Scene {
   /** 개발용: 모든 업무를 끝낸 것으로 하고 S등급이 되도록 점수를 채워 퇴근한다 (진급/엔딩까지 빨리 돌려 보기) */
   private devFinishDay(): void {
     this.world.devCompleteAll();
-    const need = Math.ceil(RANK_BALANCE[gameState.rank].dailyTarget * targetMulFor(gameState) * 1.35);
+    const need = Math.ceil(RANK_BALANCE[gameState.rank].dailyTarget * targetMulFor(gameState) * targetPaceMul(gameState.day) * 1.35);
     gameState.today.bonus += Math.max(0, need - this.world.dayScore - gameState.today.bonus);
     if (this.meetingPending()) gameState.today.meeting = 'ontime';
     this.endDay();

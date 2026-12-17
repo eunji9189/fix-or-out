@@ -115,19 +115,19 @@ describe('EvaluationSystem', () => {
   });
   it('점수 = 완료 점수 − 상사 처리 가치, 평판은 등급대로 변하고 0~100으로 제한', () => {
     const w = mkWorld();
-    const a = w.spawnById('feature', 1000); a.state = 'COMPLETED'; a.score = 80;
+    const a = w.spawnById('feature', 1000); a.state = 'COMPLETED'; a.score = 170;
     const b = w.spawnById('doc', 10); w.tick(540 + 11); w.finishDay(); // 상사 처리, 가치 10
     const r = evaluateDay({ day: 1, rank: 'RESEARCHER', world: w, reputation: 50, streakDays: 0 });
-    expect(r.earned).toBe(80); expect(r.penalty).toBe(10); expect(r.net).toBe(70);
+    expect(r.earned).toBe(170); expect(r.penalty).toBe(5); expect(r.net).toBe(165);
     expect(r.target).toBe(RANK_BALANCE.RESEARCHER.dailyTarget);
-    expect(r.grade).toBe('A'); // 70/60 = 117%
+    expect(r.grade).toBe("A"); // 165/150 = 110%
     expect(r.repAfter).toBe(53); expect(b.state).toBe('TAKEN_OVER');
-    expect(r.completed).toEqual([{ label: '기능개발', amount: 80 }]); expect(r.taken).toEqual([{ label: '문서', amount: -10 }]);
+    expect(r.completed).toEqual([{ label: '기능개발', amount: 170 }]); expect(r.taken).toEqual([{ label: '문서', amount: -5 }]);
     const hi = evaluateDay({ day: 1, rank: 'RESEARCHER', world: w, reputation: 99, streakDays: 0 });
     expect(hi.repAfter).toBe(100);
   });
   it('연속일: 평판이 진급 기준(연구원 60) 이상이면 +1, 미만이면 0으로 초기화', () => {
-    const w = mkWorld(); const a = w.spawnById('feature', 1000); a.state = 'COMPLETED'; a.score = 80;
+    const w = mkWorld(); const a = w.spawnById('feature', 1000); a.state = 'COMPLETED'; a.score = 170;
     expect(evaluateDay({ day: 1, rank: 'RESEARCHER', world: w, reputation: 58, streakDays: 2 }).streakAfter).toBe(3); // 58+3=61
     expect(evaluateDay({ day: 1, rank: 'RESEARCHER', world: w, reputation: 50, streakDays: 2 }).streakAfter).toBe(0); // 53
   });
