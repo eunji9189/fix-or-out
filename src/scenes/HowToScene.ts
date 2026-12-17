@@ -152,12 +152,12 @@ export class HowToScene extends Phaser.Scene {
         title: '3. 작업하는 방법',
         draw: (c) => {
           c.rect(8, 34, GAME_WIDTH - 16, 62, '#16233a').rect(8, 34, 2, 62, '#67e8f9');
-          this.shot(c, A.code.key, 16, 40, [164, 60, 166, 56]);
+          this.shot(c, A.code.key, 16, 40, [164, 62, 166, 56]);
           c.text('코딩 : 알파벳 순서대로 누르기', 196, 44, '#67e8f9', 11);
           c.text('화면에 뜬 키를 왼쪽부터 차례로', 196, 62, '#e5e7eb', 9);
 
           c.rect(8, 104, GAME_WIDTH - 16, 50, '#16233a').rect(8, 104, 2, 50, '#4ade80');
-          this.shot(c, A.doc.key, 16, 118, [0, 214, 130, 22]);
+          this.shot(c, A.doc.key, 16, 118, [0, 208, 130, 22]);
           c.text('문서, 검증 : Space 꾹 누르기', 196, 112, '#4ade80', 11);
           c.text('누르는 동안 진행 막대가 차요', 196, 130, '#e5e7eb', 9);
 
