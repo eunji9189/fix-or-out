@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { OFFICE_ART, OFFICE_FACILITY_FRAMES, SPRITES, charFrame, type Facing } from '../config/assets';
+import { ICON_COLORS, OFFICE_ART, OFFICE_FACILITY_FRAMES, SPRITES, charFrame, type Facing } from '../config/assets';
 import { RANK_BALANCE, STATION_COUNTS, rankIndex, takenPenalty, targetPaceMul } from '../config/balance';
 import { dispatcherSheetKey, playerSheetKey } from '../core/PlaceholderGenerator';
 import { DISPATCHER_POS, SUB_TYPE_KO } from '../config/subordinates';
@@ -57,6 +57,7 @@ export class OfficeScene extends Phaser.Scene {
   private sprite!: Phaser.GameObjects.Sprite;
   private bossSprite!: Phaser.GameObjects.Sprite;
   private highlight!: Phaser.GameObjects.Graphics;
+  private stationTint!: Phaser.GameObjects.Graphics;
   private status!: LabelText;
   private toast!: LabelText;
   private hud!: LabelText;
@@ -162,6 +163,7 @@ export class OfficeScene extends Phaser.Scene {
     // 시설 위에 표시하되 1행부터 서 있는 캐릭터 뒤로 보낸다.
     this.doorGlow = this.add.graphics().setDepth(0.5);
     this.highlight = this.add.graphics().setDepth(0.6);
+    this.stationTint = this.add.graphics().setDepth(0.5);
     // 착용한 코스튬이 반영된 플레이어 시트 (조합마다 한 번만 생성)
     const player = spriteAt(this.pos);
     const boss = spriteAt(BOSS_HOME);
@@ -589,9 +591,27 @@ export class OfficeScene extends Phaser.Scene {
     g.fillStyle(0x0b1220, 1).fillRect(cx - 1, cy, 2, 2); // 열쇠 구멍
   }
 
+  /** 들고 있는 업무의 지금 단계를 처리할 수 있는 빈 장소를 그 장소 색(PC 파랑 / 빌드 주황 / 차량 회색)으로 칠해 알려 준다 */
+  private drawStationTint(): void {
+    const g = this.stationTint;
+    g.clear();
+    const w = this.world;
+    if (w.hand.length === 0) return;
+    const kinds = new Set(w.hand.map((t) => w.stepDef(t).station));
+    const alpha = 0.3 + 0.12 * Math.sin(this.time.now / 220);
+    for (const s of w.stations) {
+      if (s.taskId !== null || !kinds.has(s.kind)) continue;
+      const color = s.kind === 'PC' ? ICON_COLORS.DOC : s.kind === 'BUILD' ? ICON_COLORS.FLS : s.kind === 'VEHICLE' ? ICON_COLORS.TST : null;
+      if (color === null) continue;
+      const r = artRect(s.x, s.y) ?? { x: s.x * CELL, y: s.y * CELL, w: s.kind === 'VEHICLE' ? VEHICLE_PX : CELL, h: s.kind === 'VEHICLE' ? VEHICLE_PX : CELL };
+      g.fillStyle(color, alpha).fillRect(Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h));
+    }
+  }
+
   private refreshHud(): void {
     const t = interactTarget(this.map, this.pos, this.facing);
     this.highlight.clear();
+    this.drawStationTint();
     if (t) {
       this.highlight.lineStyle(1, 0xfacc15, 1);
       const art = artRect(t.x, t.y);
