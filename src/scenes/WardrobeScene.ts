@@ -86,13 +86,14 @@ export class WardrobeScene extends Phaser.Scene {
       }
     }
 
-    const key = this.input2.consumeKey();
-    if (key === 'V') {
+    if (dir) {
+      // 선택만 옮겨도 바로 미리 입어보기에 반영 (저장된 착용 상태 + 현재 상품만)
       const it = this.items[this.row];
-      this.fitting = tryOnItem(this.fitting ?? gameState.equipped, it);
-      this.msg = `${it.label} 피팅 중`;
-      redraw = true;
-    } else if (key === 'R' && this.fitting) {
+      this.fitting = tryOnItem(gameState.equipped, it);
+    }
+
+    const key = this.input2.consumeKey();
+    if (key === 'R' && this.fitting) {
       this.fitting = null;
       this.msg = '피팅을 초기화했습니다';
       redraw = true;
@@ -163,7 +164,7 @@ export class WardrobeScene extends Phaser.Scene {
 
     if (this.msg) c.text(this.msg, 12, 238, GOLD, 9);
     c.rect(12, 251, 456, 1, '#343d56');
-    c.text('좌우 파츠   상하 상품   V 입어보기   R 초기화   Space 구매/착용/벗기   Esc Store', 12, 256, '#c3cce0', 9);
+    c.text('좌우 파츠   상하 상품(자동 미리보기)   R 초기화   Space 구매/착용/벗기   Esc Store', 12, 256, '#c3cce0', 9);
     if (this.pendingPurchase) this.drawPurchase(this.pendingPurchase);
     c.refresh();
   }
@@ -223,6 +224,6 @@ export class WardrobeScene extends Phaser.Scene {
       drawCharFrame(ctx, lookWithOutfit(base, outfitItems(s.equipped)), 'down', 0, 324 - CHAR_W * scale / 2, 84, scale);
       drawCharFrame(ctx, lookWithOutfit(base, outfitItems(this.fitting ?? s.equipped)), 'down', 0, 418 - CHAR_W * scale / 2, 84, scale);
     });
-    c.textCenter(this.fitting ? '피팅 중  /  R 초기화' : '상품 선택 후 V', 165, LILAC, 9, 371);
+    c.textCenter(this.fitting ? '피팅 중  /  R 초기화' : '상품을 고르면 바로 표시', 165, LILAC, 9, 371);
   }
 }
