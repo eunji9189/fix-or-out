@@ -7,6 +7,9 @@ import { OFFICE_CELL_SIZE } from './office';
 type ImgRect = readonly [x0: number, y0: number, x1: number, y1: number];
 const IMG_PX_PER_CELL = 40;
 
+// 네 테마에서 공통으로 쓰는 상사 의자 중심과 책상 상판의 뒤쪽 가장자리 (게임 좌표).
+export const BOSS_SEAT = { centerX: 432, deskTopY: 50 };
+
 const pc = (cx: number): ImgRect => [cx - 18, 93, cx + 18, 133];
 const cabinet = (x0: number): ImgRect => [x0, 88, x0 + 28, 132];
 const topSeat = (cx: number): ImgRect => [cx - 17, 153, cx + 17, 234];

@@ -211,6 +211,20 @@ function drawEyeFront(px: Px, x: number, y: number, iris: string): void {
   px.rect(x, y + 3, 3, 1, light).set(x + 2, y + 3, '#ffffff');
 }
 
+// 왼쪽 옆머리는 관자놀이를 덮고 귀 아래로 짧게 내려온다.
+const SIDE_HAIR = [
+  '', '', '', '', '', '', '',
+  '............mmmmmmm',
+  '...........dmmlmmmm',
+  '...........dmmlmmmmd',
+  '...........dmlmmmmmd',
+  '............dmmmmmdd',
+  '............dmmmmdd',
+  '.............dmmdd',
+  '..............ddd',
+  '...............d',
+];
+
 /** 캐릭터 한 프레임. right는 left를 좌우반전한다. frame 0=서 있기, 1/2=걷기 */
 export function drawChar(look: CharLook, facing: Facing, frame: number): Px {
   const flip = facing === 'right';
@@ -310,19 +324,29 @@ export function drawChar(look: CharLook, facing: Facing, frame: number): Px {
     stampBoth(px, hair.sym, pal, look.skin, o, false);
     stamp(px, hair.acc, pal, look.skin, o);
   } else if (f === 'left') {
-    // 옆얼굴: 얼굴은 왼쪽, 뒤통수는 오른쪽. 정면 격자에서 얼굴을 가리는 왼쪽 옆머리는 버리고 오른쪽 머리만 남긴다.
-    px.rrect(7, 2 + o, 13, 13, pal.base, 4); // 뒤통수
-    px.rrect(5, 5 + o, 11, 12, look.skin, 3);
-    px.rect(6, 16 + o, 8, 1, shade(look.skin, -0.06)).set(4, 12 + o, look.skin); // 턱, 볼 끝
+    px.rrect(7, 2 + o, 13, 13, pal.base, 4);
+    px.rrect(6, 5 + o, 10, 12, look.skin, 3);
+    px.set(5, 11 + o, look.skin).rect(4, 12 + o, 4, 1, look.skin)
+      .rect(5, 13 + o, 4, 1, look.skin);
+    px.rect(6, 14 + o, 5, 2, look.skin).rect(8, 16 + o, 5, 1, shade(look.skin, -0.06));
+    px.set(7, 14 + o, mixHex(look.skin, '#8b544a', 0.60));
+
     const ex = 6, ey = 10 + o;
-    px.rect(ex, ey, 2, 1, PAL.eye).set(ex, ey + 1, shade(iris, -0.55)).set(ex + 1, ey + 1, '#ffffff');
-    px.set(ex, ey + 2, iris).set(ex + 1, ey + 2, iris).rect(ex, ey + 3, 2, 1, shade(iris, 0.5));
-    px.set(8, 14 + o, blush).set(9, 14 + o, blush).set(5, 15 + o, PAL.mouth);
-    px.set(13, 11 + o, skinD).set(13, 12 + o, skinD); // 귀
-    if (look.glasses) px.rect(5, 9 + o, 5, 1, look.glasses).rect(9, 10 + o, 1, 4, look.glasses).rect(10, 10 + o, 3, 1, look.glasses);
+    px.rect(ex, ey, 2, 1, PAL.eye)
+      .set(ex, ey + 1, shade(iris, -0.45)).set(ex + 1, ey + 1, '#fff6eb')
+      .set(ex, ey + 2, iris).set(ex + 1, ey + 2, shade(iris, 0.4));
+    px.set(9, 13 + o, mixHex(look.skin, '#d78271', 0.32));
+    px.set(11, 12 + o, skinD).set(11, 13 + o, mixHex(look.skin, '#d78271', 0.41));
+
+    if (look.glasses) {
+      px.rect(5, 9 + o, 4, 1, look.glasses)
+        .rect(8, 10 + o, 1, 3, look.glasses).rect(6, 13 + o, 2, 1, look.glasses)
+        .rect(9, 10 + o, 3, 1, look.glasses);
+    }
     const keepFront: Keep = (x, y) => y <= 9 ? x >= 4 : x >= 12;
     stamp(px, hair.front, pal, look.skin, o, false, keepFront);
     stampBoth(px, hair.sym, pal, look.skin, o, false, keepFront);
+    stamp(px, SIDE_HAIR, pal, look.skin, o);
     stamp(px, hair.acc, pal, look.skin, o, false, (x) => x >= 3);
   } else {
     // 뒷모습: 머리 전체를 머리카락으로 덮고, 정면 격자를 좌우반전해서 얹는다. 긴 머리는 몸 위로 내려온다.
