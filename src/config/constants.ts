@@ -2,7 +2,7 @@
 export const GAME_WIDTH = 480;
 export const GAME_HEIGHT = 270;
 export const TILE_SIZE = 16;
-export const CHAR_W = 16;
-export const CHAR_H = 24;
+export const CHAR_W = 24;
+export const CHAR_H = 32;
 export const ICON_SIZE = 8;
 export const MAX_ZOOM = 8;

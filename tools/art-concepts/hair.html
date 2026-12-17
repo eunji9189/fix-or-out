@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Fix or Out 헤어·인물 시안</title>
+<style>
+  body { font-family: 'Malgun Gothic', sans-serif; background: #25232e; color: #eee; margin: 16px 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 6px; color: #ffd56b; }
+  p.note { margin: 2px 0 10px; color: #b9b6c8; font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .card { background: #34313f; border-radius: 8px; padding: 8px 8px 6px; text-align: center; width: 132px; }
+  .card canvas { image-rendering: pixelated; display: block; margin: 0 auto; }
+  .card b { display: block; font-size: 12px; margin-top: 4px; }
+  .card span { display: block; font-size: 11px; color: #c9c4dc; }
+  .card .price { color: #ffd56b; }
+  .card.cur { outline: 2px dashed #777; }
+  canvas.scene { image-rendering: pixelated; border-radius: 6px; }
+</style>
+<h1>헤어 · 인물 시안 (해상도 16x24 → 24x32)</h1>
+<p class="note">모든 그림은 코드로 찍는 도트입니다. 카드는 4배 확대, 맨 위 장면은 실제 근무 화면 크기(1배)를 3배로 확대한 모습입니다.</p>
+<div id="app"></div>
+<script type="module" src="./hair.ts"></script>

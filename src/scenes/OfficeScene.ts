@@ -159,7 +159,7 @@ export class OfficeScene extends Phaser.Scene {
     const player = spriteAt(this.pos);
     const boss = spriteAt(BOSS_HOME);
     const client = spriteAt(CLIENT_POS);
-    this.sprite = this.add.sprite(player.x, player.y, playerSheetKey(this, gameState.gender, outfitItems(gameState.equipped)), charFrame('down', 0))
+    this.sprite = this.add.sprite(player.x, player.y, playerSheetKey(this, gameState.gender, gameState.baseHair, outfitItems(gameState.equipped)), charFrame('down', 0))
       .setOrigin(0, 0).setDepth(this.pos.y);
     this.bossSprite = this.add.sprite(boss.x, boss.y, SPRITES.boss.key, charFrame('down', 0))
       .setOrigin(0, 0).setDepth(BOSS_HOME.y);
