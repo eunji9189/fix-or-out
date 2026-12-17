@@ -49,7 +49,7 @@ export const ITEMS: readonly Item[] = [
   { id: 'gacha_idol', label: '아이돌 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { meetingPass: 0.08, stressGain: 0.04 }, color: 0xff7eb6, gachaOnly: true },
   { id: 'gacha_santa', label: '산타걸 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { stressGain: 0.08, meetingPass: 0.04 }, color: 0xd9342b, gachaOnly: true },
   { id: 'gacha_suit', label: '수트 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { reportScore: 0.08, promoScore: 0.04 }, color: 0x1c2233, gachaOnly: true },
-  { id: 'gacha_athena', label: '아테네 장군 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { promoScore: 0.06, reportScore: 0.06 }, color: 0xd4a93c, gachaOnly: true },
+  { id: 'gacha_valkyrie', label: '발키리 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { promoScore: 0.06, reportScore: 0.06 }, color: 0xd4a93c, gachaOnly: true },
   { id: 'gacha_dino', label: '공룡 잠옷 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { stressGain: 0.10, pcStamina: 0.04 }, color: 0x6cbf5a, gachaOnly: true },
   { id: 'gacha_mouse', label: '노란 전기쥐 잠옷', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { codeSpeed: 0.08, moveSpeed: 0.04 }, color: 0xf7d33c, gachaOnly: true },
   { id: 'gacha_cloi', label: 'LG전자 클로이 코스튬', slots: ['top', 'bottom', 'shoes'], price: 0, unlock: 'RESEARCHER', effects: { testSpeed: 0.08, codeSpeed: 0.05 }, color: 0xeef1f5, gachaOnly: true },

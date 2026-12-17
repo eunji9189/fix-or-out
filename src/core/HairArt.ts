@@ -616,7 +616,7 @@ const HAIR_SANTA_M = H('c_santa_m', '스노우 화이트 뽀글 숏', { base: '#
     '....qq............qq',
   ],
 });
-const HAIR_SANTA_F = H('c_santa_f', '스노우 웨이브 롱 (딸기 우유 끝)', { base: '#f4f0f6', tip: { from: 17, base: '#f4a6c4' } }, {
+const HAIR_SANTA_F = H('c_santa_f', '블랙 웨이브 롱', { base: '#2e2834' }, {
   front: BANGS_CENTER.slice(0, 9).concat([
     '....dm............md',
     '....dm............md',
@@ -663,7 +663,7 @@ const HAIR_SUIT_F = H('c_suit_f', '버건디 핑거 웨이브 단발 + 진주핀
   ],
   acc: ['', '', '', '', '', '....wgw', '.....w'],
 });
-const HAIR_ATHENA_M = H('c_athena_m', '플래티넘 사자 갈기 웨이브', { base: '#e9e6f2' }, {
+const HAIR_VALKYRIE_M = H('c_valkyrie_m', '플래티넘 사자 갈기 웨이브', { base: '#e9e6f2' }, {
   front: BANGS_CENTER.slice(0, 9).concat([
     '...dmm............mmd',
     '..dmml............lmmd',
@@ -688,7 +688,7 @@ const HAIR_ATHENA_M = H('c_athena_m', '플래티넘 사자 갈기 웨이브', { 
     '.....D...........DD',
   ],
 });
-const HAIR_ATHENA_F = H('c_athena_f', '플래티넘 양쪽 땋은 머리 + 붉은 끈', { base: '#ece8f4', acc: { r: '#b8262e', R: '#7a1a20' } }, {
+const HAIR_VALKYRIE_F = H('c_valkyrie_f', '플래티넘 양쪽 땋은 머리 + 붉은 끈', { base: '#ece8f4', acc: { r: '#b8262e', R: '#7a1a20' } }, {
   front: BANGS_CENTER,
   sym: [
     '', '', '', '', '', '', '', '', '', '', '', '',
@@ -731,7 +731,7 @@ const HAIR_CLOI = H('c_cloi', '실버 시스루 앞머리 + LED 브릿지', { ba
     '....dm............md',
   ]),
 });
-const COSTUME_HAIRS: HairDef[] = [HAIR_IDOL_M, HAIR_IDOL_F, HAIR_SANTA_M, HAIR_SANTA_F, HAIR_SUIT_M, HAIR_SUIT_F, HAIR_ATHENA_M, HAIR_ATHENA_F, HAIR_DINO, HAIR_MOUSE, HAIR_CLOI];
+const COSTUME_HAIRS: HairDef[] = [HAIR_IDOL_M, HAIR_IDOL_F, HAIR_SANTA_M, HAIR_SANTA_F, HAIR_SUIT_M, HAIR_SUIT_F, HAIR_VALKYRIE_M, HAIR_VALKYRIE_F, HAIR_DINO, HAIR_MOUSE, HAIR_CLOI];
 
 export const HAIRS: Record<string, HairDef> = Object.fromEntries([...BASIC_M, ...BASIC_F, ...STORE, ...NPC, ...COSTUME_HAIRS].map((h) => [h.id, h]));
 

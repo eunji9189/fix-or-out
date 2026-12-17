@@ -208,8 +208,8 @@ export const COSTUMES: readonly CostumeDef[] = [
     },
   },
   {
-    id: 'gacha_athena', cover: 'hat', label: '아테네 장군 코스튬', note: '청동 코린트식 투구 + 붉은 말총 장식, 근육 흉갑, 어깨 보호대, 가죽 띠 치마, 붉은 망토',
-    hair: { M: 'c_athena_m', F: 'c_athena_f' },
+    id: 'gacha_valkyrie', cover: 'hat', label: '발키리 코스튬', note: '청동 투구 + 붉은 깃 장식, 근육 흉갑, 어깨 보호대, 가죽 띠 치마, 붉은 망토',
+    hair: { M: 'c_valkyrie_m', F: 'c_valkyrie_f' },
     look: { shirt: BRONZE, accent: BRONZE_L, pants: '#c89a52', shoes: '#7a4a2a', shoeTrim: '#5e3220' },
     under: (c) => {
       const { px, f, ty } = c;

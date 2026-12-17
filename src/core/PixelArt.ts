@@ -405,7 +405,7 @@ const OUTFIT_LOOKS: Record<string, Partial<CharLook>> = {
   gacha_idol: { costume: 'gacha_idol' },
   gacha_santa: { costume: 'gacha_santa' },
   gacha_suit: { costume: 'gacha_suit' },
-  gacha_athena: { costume: 'gacha_athena' },
+  gacha_valkyrie: { costume: 'gacha_valkyrie' },
   gacha_dino: { costume: 'gacha_dino' },
   gacha_mouse: { costume: 'gacha_mouse' },
   gacha_cloi: { costume: 'gacha_cloi' },
